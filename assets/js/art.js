@@ -1,6 +1,6 @@
 function galleryItemSlug_(item) { return String(item.name || item.title || "").normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,""); }
-function galleryItemKey_(item, id) { const slug=galleryItemSlug_(item); return slug ? slug+"~"+String(id) : String(id); }
-function galleryItemMatches_(item,id,value) { return String(id)===String(value) || galleryItemKey_(item,id)===String(value); }
+function galleryItemKey_(item, id) { const slug=galleryItemSlug_(item); return slug || String(id); }
+function galleryItemMatches_(item,id,value) { return String(id)===String(value) || galleryItemKey_(item,id)===String(value) || String(value).endsWith("~"+String(id)); }
 import { fetchArtCategories, fetchArtItems, trackedDownloadUrl, driveBrowserDownloadUrl } from "./api.js";
 import {
   qs,
@@ -769,8 +769,8 @@ window.addEventListener('keydown', e => {
 }, true);
 async function addWearableBuyAction(it) {
   if (!isWearable(it)) return;
-  let metadata = { buy: it.buyUrl };
-  if (!it.buyUrl && it.animationMetadataUrl) try {
+  let metadata = { buy: it.buyUrl || it.wearableMetadata?.buy };
+  if (!metadata.buy && it.animationMetadataUrl) try {
     const metadataUrl = new URL(it.animationMetadataUrl, window.location.href);
     metadataUrl.searchParams.set("_metadata_refresh", String(Date.now()));
     const response = await fetch(metadataUrl.href, { cache: "no-store" });
