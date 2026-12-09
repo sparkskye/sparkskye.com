@@ -1,3 +1,6 @@
+function galleryItemSlug_(item) { return String(item.name || item.title || "").normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,""); }
+function galleryItemKey_(item, id) { const slug=galleryItemSlug_(item); return slug ? slug+"~"+String(id) : String(id); }
+function galleryItemMatches_(item,id,value) { return String(id)===String(value) || galleryItemKey_(item,id)===String(value); }
 import { fetchArtCategories, fetchArtItems, trackedDownloadUrl, driveBrowserDownloadUrl } from "./api.js";
 import {
   qs,
@@ -393,7 +396,7 @@ const wearableCardObserver = new IntersectionObserver((entries)=>{
         const mod=await import('/assets/js/wearable-viewer.js');
         if(!card.isConnected)return;
         const stage=document.createElement('div');stage.className='wearable-card-stage';viewer.appendChild(stage);
-        session=await mod.createWearableViewer(stage,{kind:itemKind(it),textureUrl:imageFile(it)?.previewUrl||imageUrl(it),metadataUrl:it.animationMetadataUrl,card:true});
+        session=await mod.createWearableViewer(stage,{kind:itemKind(it),textureUrl:imageFile(it)?.previewUrl||imageUrl(it),metadata:it.wearableMetadata,metadataUrl:it.animationMetadataUrl,card:true});
         if(!card.isConnected)return;
         const img=document.createElement('img');img.className='card__thumb';img.alt=it.name||'3D preview';const animated=itemKind(it)==='cape' && session.frames>1 && !matchMedia('(prefers-reduced-motion: reduce)').matches;
         const frames=animated?Array.from({length:session.frames},(_,i)=>session.snapshotFrame(i)):[session.snapshot()];
@@ -404,8 +407,8 @@ const wearableCardObserver = new IntersectionObserver((entries)=>{
           let previous=0;
           const timer=setInterval(()=>{
             if(!card.isConnected){clearInterval(timer);capeCardAnimations.delete(card);return;}
-            const slot=Math.floor((performance.now()-start)*fps/1000)%(frames.length+hold);
-            const index=slot<hold?0:slot-hold;
+            const slot=Math.floor((performance.now()-start)*fps/1000)%(frames.length+Math.max(0,hold-1));
+            const index=Math.max(0,slot-Math.max(0,hold-1));
             if(index!==previous){img.src=frames[index];previous=index;}
           },Math.max(16,1000/fps));
           capeCardAnimations.set(card,timer);
@@ -488,7 +491,7 @@ function renderGrid(items) {
 }
 
 function getPreviewlessHref() { const u = new URL(window.location.href); u.searchParams.delete("preview"); return u.toString(); }
-function buildPreviewLink(it) { const url = new URL(`${window.location.origin}/art/`); url.searchParams.set("preview", it.id); return url.toString(); }
+function buildPreviewLink(it) { const url = new URL(`${window.location.origin}/art/`); url.searchParams.set("preview", galleryItemKey_(it,it.id)); return url.toString(); }
 function buildShareLink(it) { return buildPreviewLink(it); }
 
 let wearableSession = null;
@@ -502,7 +505,7 @@ async function showWearablePreview(it) {
     const mod=await import('/assets/js/wearable-viewer.js');
     if(currentGalleryItem!==it) return;
     els.modalViewer.innerHTML='';
-    wearableSession=await mod.createWearableViewer(els.modalViewer,{kind:itemKind(it),textureUrl:url,metadataUrl:it.animationMetadataUrl});
+    wearableSession=await mod.createWearableViewer(els.modalViewer,{kind:itemKind(it),textureUrl:url,metadata:it.wearableMetadata,metadataUrl:it.animationMetadataUrl});
   } catch(e) {
     console.warn('Wearable preview failed',e);
     if(currentGalleryItem===it) showImagePreview(it);
@@ -880,7 +883,7 @@ function closeModal(opts = {}) {
 function maybeOpenPreviewFromUrl() {
   const previewId = String(getUrlParam("preview", "") || "").trim();
   if (!previewId) return;
-  const match = state.items.find((it) => String(it.id) === previewId);
+  const match = state.items.find((it) => galleryItemMatches_(it,it.id,previewId));
   if (match) openModal(match, { skipUrlUpdate: true });
 }
 
