@@ -130,6 +130,16 @@ async function buildCategory_(category, apiKey, debug) {
 }
 
 // Each PNG is an independent wearable artwork. Matching JSON is metadata only.
+function parseWearableMetadata_(raw) {
+  const text = String(raw).replace(/^\uFEFF/, "").trim();
+  try { return JSON.parse(text); } catch (error) {
+    // Recover only a missing comma between a numeric timing field and the buy key.
+    const repaired = text.replace(/("(?:frames|fps|firstFrameHold|hold)"\s*:\s*\d+(?:\.\d+)?)(\s+)("buy"\s*:)/g, "$1,$2$3");
+    if (repaired === text) throw error;
+    return JSON.parse(repaired);
+  }
+}
+
 async function buildWearableCategory_(category, apiKey, debug) {
   const entries = await listDriveFolderEntries_(category.folderId, apiKey, debug, 'wearables:' + category.key);
   const metadataKey = name => stripExtension_(name).normalize("NFKC").replace(/^\s*[!?]+\s*/, "").trim().toLowerCase();
@@ -148,7 +158,7 @@ async function buildWearableCategory_(category, apiKey, debug) {
     let buyUrl = "", wearableMetadata = null;
     if (metadata && apiKey) {
       try {
-        const data = JSON.parse((await fetchDriveTextFile_(metadata.fileId || metadata.id, apiKey, debug, "wearable-metadata")).replace(/^\uFEFF/, ""));
+        const data = parseWearableMetadata_(await fetchDriveTextFile_(metadata.fileId || metadata.id, apiKey, debug, "wearable-metadata"));
         wearableMetadata = data;
         const url = new URL(String(data.buy || "").trim());
         if (url.protocol === "https:" && !url.username && !url.password) buyUrl = url.href;
