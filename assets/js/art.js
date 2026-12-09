@@ -765,14 +765,14 @@ window.addEventListener('keydown', e => {
   }
 }, true);
 async function addWearableBuyAction(it) {
-  if (itemKind(it) !== "cape" || !it.animationMetadataUrl) return;
-  let metadata;
-  try {
+  if (!isWearable(it)) return;
+  let metadata = { buy: it.buyUrl };
+  if (!it.buyUrl && it.animationMetadataUrl) try {
     const metadataUrl = new URL(it.animationMetadataUrl, window.location.href);
     metadataUrl.searchParams.set("_metadata_refresh", String(Date.now()));
     const response = await fetch(metadataUrl.href, { cache: "no-store" });
     if (!response.ok) return;
-    metadata = await response.json();
+    metadata = JSON.parse((await response.text()).replace(/^\uFEFF/, ""));
   } catch (error) {
     console.warn("Cape purchase metadata unavailable", error);
     return;
@@ -846,7 +846,7 @@ function openModal(it, opts = {}) {
     setTimeout(() => (copyButton.textContent = "COPY LINK"), 900);
   });
   els.modalActions.appendChild(copyButton);
-  if (itemKind(it) === "cape") void addWearableBuyAction(it);
+  if (isWearable(it)) void addWearableBuyAction(it);
 }
 
 function closeModal(opts = {}) {
