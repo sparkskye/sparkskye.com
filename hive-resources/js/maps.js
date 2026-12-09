@@ -1,3 +1,6 @@
+function galleryItemSlug_(item) { return String(item.name || item.title || "").normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,""); }
+function galleryItemKey_(item, id) { const slug=galleryItemSlug_(item); return slug ? slug+"~"+String(id) : String(id); }
+function galleryItemMatches_(item,id,value) { return String(id)===String(value) || galleryItemKey_(item,id)===String(value); }
 import { fetchMaps, fetchMapGames, fileViewUrl, trackedDownloadUrl, driveBrowserDownloadUrl } from "./api.js";
 import {
   qs,
@@ -890,7 +893,7 @@ function buildPreviewLink(it) {
     const mode = it.modeKey && it.modeKey !== "all" ? it.modeKey : "all";
     if (mode && mode !== "all") url.searchParams.set("mode", mode);
   }
-  url.searchParams.set("preview", it.glbId || it.thumbId || "");
+  url.searchParams.set("preview", galleryItemKey_(it,it.glbId || it.thumbId || ""));
   return url.toString();
 }
 
@@ -1041,7 +1044,7 @@ function maybeOpenPreviewFromUrl() {
   if (!previewId) return;
   if (els.modal.classList.contains("is-open") && state.activePreviewId === previewId) return;
 
-  const match = state.items.find((it) => String(it.glbId || it.thumbId || "") === previewId);
+  const match = state.items.find((it) => galleryItemMatches_(it,it.glbId || it.thumbId || "",previewId));
   if (!match) return;
   openModal(match, { skipUrlUpdate: true });
 }
