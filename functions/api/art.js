@@ -133,6 +133,7 @@ async function buildCategory_(category, apiKey, debug) {
 async function buildWearableCategory_(category, apiKey, debug) {
   const entries = await listDriveFolderEntries_(category.folderId, apiKey, debug, 'wearables:' + category.key);
   const metadataKey = name => stripExtension_(name).normalize("NFKC").replace(/^\s*[!?]+\s*/, "").trim().toLowerCase();
+  const looseKey = name => metadataKey(name).replace(/[^\p{L}\p{N}]+/gu,"");
   const jsonByName = new Map((entries.files || []).filter(f => /\.json$/i.test(f.name)).map(f => [metadataKey(f.name), f]));
   const items = [];
   for (const file of entries.files || []) {
@@ -142,16 +143,17 @@ async function buildWearableCategory_(category, apiKey, debug) {
     const clean = raw.replace(/^\s*[!?]+\s*/, '');
     const fileId = file.fileId || file.id;
     const info = buildFileInfo_({file,fileId,label:'PNG',canonicalKey:'image',ext:'png',baseName:clean});
-    const metadata = jsonByName.get(metadataKey(file.name));
+    const candidates = [...jsonByName.values()].filter(f => looseKey(f.name) === looseKey(file.name));
+    const metadata = jsonByName.get(metadataKey(file.name)) || (candidates.length === 1 ? candidates[0] : null);
     let buyUrl = "", wearableMetadata = null;
     if (metadata && apiKey) {
       try {
         const data = JSON.parse((await fetchDriveTextFile_(metadata.fileId || metadata.id, apiKey, debug, "wearable-metadata")).replace(/^\uFEFF/, ""));
         wearableMetadata = data;
-        const url = new URL(data.buy);
+        const url = new URL(String(data.buy || "").trim());
         if (url.protocol === "https:" && !url.username && !url.password) buyUrl = url.href;
-      } catch {}
-    }
+      } catch (error) { debug.push({step:"wearable-metadata-invalid",name:metadata.name,error:String(error)}); }
+    } else if (!metadata) debug.push({step:"wearable-metadata-unmatched",name:file.name});
     items.push({id:category.key+'-'+fileId,kind:category.key==='skins'?'skin':'cape',name:prettyName_(clean),categoryKey:category.key,categoryLabel:category.label,
       showcaseOnly,buyUrl,wearableMetadata,files:{image:info},formats:[info],variations:[info],thumbnailUrl:info.thumbnailUrl,imagePreviewUrl:info.previewUrl,
       imageCreatedTime:info.createdTime,createdTime:info.createdTime,
