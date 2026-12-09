@@ -578,7 +578,7 @@ async function showModelPreview(it) {
       zoom.title='Reset model view';
       zoom.setAttribute('aria-label','Reset model view');
       const initialDistance=camera.position.distanceTo(controls.target);
-      const updateZoom=()=>{zoom.textContent=Math.round(100*initialDistance/Math.max(.001,camera.position.distanceTo(controls.target)))+'%';};
+      const updateZoom=()=>{zoom.textContent=Math.round(100*initialDistance/camera.position.distanceTo(controls.target))+'%';};
       zoom.addEventListener('click',()=>{session.resetView();updateZoom();});
       controls.addEventListener('change',updateZoom);
       updateZoom();
