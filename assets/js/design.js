@@ -1,6 +1,6 @@
 function galleryItemSlug_(item) { return String(item.name || item.title || "").normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,""); }
-function galleryItemKey_(item, id) { const slug=galleryItemSlug_(item); return slug ? slug+"~"+String(id) : String(id); }
-function galleryItemMatches_(item,id,value) { return String(id)===String(value) || galleryItemKey_(item,id)===String(value); }
+function galleryItemKey_(item, id) { const slug=galleryItemSlug_(item); return slug || String(id); }
+function galleryItemMatches_(item,id,value) { return String(id)===String(value) || galleryItemKey_(item,id)===String(value) || String(value).endsWith("~"+String(id)); }
 import { fetchDesignCategories, fetchDesignItems, trackedDownloadUrl, driveBrowserDownloadUrl } from "./api.js";
 import {
   qs,
