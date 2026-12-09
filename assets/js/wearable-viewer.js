@@ -120,8 +120,13 @@ export async function createWearableViewer(host,opts={}) {
   zoomGroup.appendChild(zoomLabel);zoomControls.appendChild(zoomGroup);
   if(!opts.card)host.appendChild(zoomControls);
   const initialDistance=camera.position.distanceTo(controls.target);
+  controls.minDistance=initialDistance/10;
+  controls.maxDistance=initialDistance*10;
+  camera.near=initialDistance/1000;
+  camera.far=Math.max(camera.far,initialDistance*100);
+  camera.updateProjectionMatrix();
   controls.addEventListener('change',()=>{
-    const zoom=Math.round(initialDistance/Math.max(.01,camera.position.distanceTo(controls.target))*100);
+    const zoom=Math.round(initialDistance/camera.position.distanceTo(controls.target)*100);
     zoomLabel.textContent=zoom+'%';
   });
   const ro=new ResizeObserver(()=>resize(host,camera,renderer));ro.observe(host);resize(host,camera,renderer);
