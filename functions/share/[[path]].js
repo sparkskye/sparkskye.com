@@ -3,7 +3,7 @@ function showcaseOnly_(item) {
 }
 function galleryDescription_(kind,item,formats) {
   const category=item.categoryLabel||item.categoryKey||'';
-  const path=[kind,category].filter(Boolean).join('/');
+  const path=[kind,category].filter(Boolean).join('\\');
   return showcaseOnly_(item)?path:[path,formats].filter(Boolean).join('\n');
 }
 const ACCENT = "#00aaff";
@@ -87,7 +87,7 @@ async function getEditingMeta_(requestUrl, id) {
   if (!item) throw new Error("video not found");
   return {
     title: item.title || "sparkskye video",
-    description: `editing/${item.type || "video"}\n ${formatViews_(item.viewCount)} views, ${shortDate_(item.publishedAt)}`,
+    description: `editing\\${item.type || "video"}\n ${formatViews_(item.viewCount)} views, ${shortDate_(item.publishedAt)}`,
     image: item.thumbnail || `https://i.ytimg.com/vi/${encodeURIComponent(id)}/hqdefault.jpg`,
   };
 }
