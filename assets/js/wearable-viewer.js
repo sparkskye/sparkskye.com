@@ -45,7 +45,7 @@ export async function createWearableViewer(host,opts={}) {
   const isCape=opts.kind==='cape';
   const image=await loadImage(opts.textureUrl);
   let metadata={};
-  if(opts.metadataUrl){try{const res=await fetch(opts.metadataUrl);if(res.ok)metadata=await res.json()}catch(e){console.warn('Wearable metadata unavailable',e)}}
+  if(opts.metadataUrl){try{const res=await fetch(opts.metadataUrl,{cache:'no-store'});if(res.ok)metadata=await res.json()}catch(e){console.warn('Wearable metadata unavailable',e)}}
   const slim=!isCape && (metadata.model==='slim'||metadata.armType==='slim'||(metadata.model!=='wide'&&metadata.armType!=='wide'&&slimFromTexture(image)));
   const modelKind=isCape?'cape':slim?'slim':'wide';
   const root=await model(modelKind);
@@ -59,7 +59,7 @@ export async function createWearableViewer(host,opts={}) {
   renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
   renderer.domElement.className='wearable-canvas';host.appendChild(renderer.domElement);
   const controls=new OrbitControls(camera,renderer.domElement);
-  controls.target.copy(center);controls.enableDamping=true;controls.dampingFactor=.08;controls.update();controls.saveState();
+  controls.enablePan=false;controls.target.copy(center);controls.enableDamping=true;controls.dampingFactor=.08;controls.update();controls.saveState();
   const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
   if(!ctx)throw Error('Canvas unavailable');
   // Each frame is a complete cape atlas, preserving its normalized UV layout
