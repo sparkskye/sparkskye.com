@@ -22,8 +22,8 @@ export function createPanZoomImageViewer({
     zoomLabel: null,
     baseScale: 1,
     zoom: 1,
-    minZoom: 0.15,
-    maxZoom: 8,
+    minZoom: 0.1,
+    maxZoom: 10,
     x: 0,
     y: 0,
     dragging: false,
@@ -66,7 +66,7 @@ export function createPanZoomImageViewer({
 
     // Match the Hive minimap behavior: pan bounds use the maximum zoom size,
     // not the current zoom size, so the pan limits do not tighten/loosen while zooming.
-    const maxOverallScale = (state.baseScale || 1) * (state.maxZoom || 8);
+    const maxOverallScale = (state.baseScale || 1) * (state.maxZoom || 10);
     const scaledW = iw * maxOverallScale;
     const scaledH = ih * maxOverallScale;
     const overscroll = Math.min(700, Math.max(240, Math.min(vw, vh) * 0.55));
@@ -102,8 +102,8 @@ export function createPanZoomImageViewer({
   function applyFitScale(fitScale) {
     state.baseScale = fitScale;
     state.zoom = 1;
-    state.minZoom = 0.15;
-    state.maxZoom = 8;
+    state.minZoom = 0.1;
+    state.maxZoom = 10;
     state.x = 0;
     state.y = 0;
     applyTransform();
@@ -140,7 +140,7 @@ export function createPanZoomImageViewer({
   function zoomTo(nextZoom, clientX = null, clientY = null) {
     if (!state.viewport || !state.img) return;
     const oldZoom = state.zoom || 1;
-    const clampedZoom = Math.min(state.maxZoom || 8, Math.max(state.minZoom || 0.15, nextZoom));
+    const clampedZoom = Math.min(state.maxZoom || 10, Math.max(state.minZoom || 0.1, nextZoom));
     if (!Number.isFinite(clampedZoom)) return;
 
     const oldS = (state.baseScale || 1) * oldZoom;
