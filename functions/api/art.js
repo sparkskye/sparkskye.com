@@ -143,16 +143,17 @@ async function buildWearableCategory_(category, apiKey, debug) {
     const fileId = file.fileId || file.id;
     const info = buildFileInfo_({file,fileId,label:'PNG',canonicalKey:'image',ext:'png',baseName:clean});
     const metadata = jsonByName.get(metadataKey(file.name));
-    let buyUrl = "";
+    let buyUrl = "", wearableMetadata = null;
     if (metadata && apiKey) {
       try {
         const data = JSON.parse((await fetchDriveTextFile_(metadata.fileId || metadata.id, apiKey, debug, "wearable-metadata")).replace(/^\uFEFF/, ""));
+        wearableMetadata = data;
         const url = new URL(data.buy);
         if (url.protocol === "https:" && !url.username && !url.password) buyUrl = url.href;
       } catch {}
     }
     items.push({id:category.key+'-'+fileId,kind:category.key==='skins'?'skin':'cape',name:prettyName_(clean),categoryKey:category.key,categoryLabel:category.label,
-      showcaseOnly,buyUrl,files:{image:info},formats:[info],variations:[info],thumbnailUrl:info.thumbnailUrl,imagePreviewUrl:info.previewUrl,
+      showcaseOnly,buyUrl,wearableMetadata,files:{image:info},formats:[info],variations:[info],thumbnailUrl:info.thumbnailUrl,imagePreviewUrl:info.previewUrl,
       imageCreatedTime:info.createdTime,createdTime:info.createdTime,
       animationMetadataUrl:metadata ? inlineFileUrl_(metadata.fileId || metadata.id,metadata.name,'json') : ''});
   }
