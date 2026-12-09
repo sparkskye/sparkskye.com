@@ -1240,3 +1240,9 @@ body.liquid-home .home-copy > .liquid-footer p {
     padding: 10px 10px 28px;
   }
 }
+
+/* Keep expanded menu geometry during exit. */
+@media(min-width:821px){
+ .island-stage[data-retracting="true"] .island-hit {width:calc(100% - 220px);height:124px;}
+ .island-stage[data-retracting="true"] #island-links {transform:none;}
+}
