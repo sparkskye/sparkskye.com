@@ -395,8 +395,21 @@ const wearableCardObserver = new IntersectionObserver((entries)=>{
         const stage=document.createElement('div');stage.className='wearable-card-stage';viewer.appendChild(stage);
         session=await mod.createWearableViewer(stage,{kind:itemKind(it),textureUrl:imageFile(it)?.previewUrl||imageUrl(it),metadataUrl:it.animationMetadataUrl,card:true});
         if(!card.isConnected)return;
-        const img=document.createElement('img');img.className='card__thumb';img.alt=it.name||'3D preview';img.src=session.snapshot();
+        const img=document.createElement('img');img.className='card__thumb';img.alt=it.name||'3D preview';const animated=itemKind(it)==='cape' && session.frames>1 && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const frames=animated?Array.from({length:session.frames},(_,i)=>session.snapshotFrame(i)):[session.snapshot()];
+        img.src=frames[0];
         viewer.replaceChildren(img);
+        if(animated){
+          const fps=session.fps,hold=session.hold,start=performance.now();
+          let previous=0;
+          const timer=setInterval(()=>{
+            if(!card.isConnected){clearInterval(timer);capeCardAnimations.delete(card);return;}
+            const slot=Math.floor((performance.now()-start)*fps/1000)%(frames.length+hold);
+            const index=slot<hold?0:slot-hold;
+            if(index!==previous){img.src=frames[index];previous=index;}
+          },Math.max(16,1000/fps));
+          capeCardAnimations.set(card,timer);
+        }
       }catch(err){console.warn('Wearable card preview failed',err);if(card.isConnected)viewer.replaceChildren(Object.assign(document.createElement('div'),{className:'card__placeholder',textContent:'PREVIEW FAILED'}))}
       finally{session?.destroy?.()}
     });
