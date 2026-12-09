@@ -1,3 +1,11 @@
+function showcaseOnly_(item) {
+  return !!item?.showcaseOnly || [item,...Object.values(item?.files||{}),...(item?.formats||[]),...(item?.variations||[])].some(f=>String(f?.name||'').trim().startsWith('?'));
+}
+function galleryDescription_(kind,item,formats) {
+  const category=item.categoryLabel||item.categoryKey||'';
+  const path=[kind,category].filter(Boolean).join(' > ');
+  return showcaseOnly_(item)?path:[path,formats].filter(Boolean).join(' | ');
+}
 const ACCENT = "#00aaff";
 
 const KIND_ALIASES = {
@@ -95,8 +103,8 @@ async function getAnimationMeta_(requestUrl, id) {
   if (!item) throw new Error("animation not found");
   return {
     title: item.name || "sparkskye animation",
-    description: formatAnimationList_(item) || "animation file",
-    image: item.thumbnailUrl || item.files?.video?.thumbnailUrl || "/public/img/favicon.png",
+    description: galleryDescription_("animation",item,formatAnimationList_(item)),
+    image: showcaseOnly_(item) ? null : (item.thumbnailUrl || item.files?.video?.thumbnailUrl || "/public/img/favicon.png"),
   };
 }
 
@@ -111,7 +119,7 @@ async function getEditingMeta_(requestUrl, id) {
   if (!item) throw new Error("video not found");
   return {
     title: item.title || "sparkskye video",
-    description: `${formatViews_(item.viewCount)} views, ${shortDate_(item.publishedAt)}`,
+    description: `editing > ${item.type || "video"} | ${formatViews_(item.viewCount)} views, ${shortDate_(item.publishedAt)}`,
     image: item.thumbnail || `https://i.ytimg.com/vi/${encodeURIComponent(id)}/hqdefault.jpg`,
   };
 }
@@ -126,8 +134,8 @@ async function getDesignMeta_(requestUrl, id) {
   if (!item) throw new Error("design not found");
   return {
     title: item.name || "sparkskye design",
-    description: formatDesignList_(item) || "design file",
-    image: item.imagePreviewUrl || item.files?.image?.previewUrl || item.thumbnailUrl || "/public/img/favicon.png",
+    description: galleryDescription_("design",item,formatDesignList_(item)),
+    image: showcaseOnly_(item) ? null : (item.imagePreviewUrl || item.files?.image?.previewUrl || item.thumbnailUrl || "/public/img/favicon.png"),
   };
 }
 
@@ -143,8 +151,8 @@ async function getArtMeta_(requestUrl, id) {
   const isTexture = String(item.kind || "").toLowerCase() === "texture-pack";
   return {
     title: item.name || "sparkskye art",
-    description: formatArtList_(item) || "art file",
-    image: isModel ? null : (isTexture ? (item.thumbnailUrl || item.trailer?.thumbnail || "/public/img/favicon.png") : (item.imagePreviewUrl || item.files?.image?.previewUrl || item.thumbnailUrl || "/public/img/favicon.png")),
+    description: galleryDescription_("art",item,formatArtList_(item)),
+    image: showcaseOnly_(item) ? null : (isModel ? null : (isTexture ? (item.thumbnailUrl || item.trailer?.thumbnail || "/public/img/favicon.png") : (item.imagePreviewUrl || item.files?.image?.previewUrl || item.thumbnailUrl || "/public/img/favicon.png"))),
   };
 }
 
