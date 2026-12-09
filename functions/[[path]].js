@@ -1,3 +1,14 @@
+function galleryItemSlug_(item) { return String(item.name || item.title || "").normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,""); }
+function galleryItemKey_(item, id) { const slug=galleryItemSlug_(item); return slug || String(id); }
+function galleryItemMatches_(item,id,value) { return String(id)===String(value) || galleryItemKey_(item,id)===String(value) || String(value).endsWith("~"+String(id)); }
+function showcaseOnly_(item) {
+  return !!item?.showcaseOnly || [item,...Object.values(item?.files||{}),...(item?.formats||[]),...(item?.variations||[])].some(f=>String(f?.name||'').trim().startsWith('?'));
+}
+function galleryDescription_(kind,item,formats) {
+  const category=item.categoryLabel||item.categoryKey||'';
+  const path=[kind,category].filter(Boolean).join('\\');
+  return showcaseOnly_(item)?path:[path,formats].filter(Boolean).join('\n');
+}
 const ACCENT = "#00aaff";
 
 const KIND_ALIASES = {
@@ -91,28 +102,28 @@ async function getAnimationMeta_(requestUrl, id) {
   const res = await fetch(api.toString(), { cf: { cacheTtl: 300, cacheEverything: true } });
   if (!res.ok) throw new Error(`animations api ${res.status}`);
   const json = await res.json();
-  const item = (json.items || []).find((x) => String(x.id) === String(id));
+  const item = (json.items || []).find((x) => galleryItemMatches_(x,x.id,id));
   if (!item) throw new Error("animation not found");
   return {
     title: item.name || "sparkskye animation",
-    description: formatAnimationList_(item) || "animation file",
-    image: item.thumbnailUrl || item.files?.video?.thumbnailUrl || "/public/img/favicon.png",
+    description: galleryDescription_("animation",item,formatAnimationList_(item)),
+    image: showcaseOnly_(item) ? null : (item.thumbnailUrl || item.files?.video?.thumbnailUrl || "/public/img/favicon.png"),
   };
 }
 
 async function getEditingMeta_(requestUrl, id) {
   const api = new URL("/api/youtube", requestUrl.origin);
-  api.searchParams.set("handle", "@sparkskye");
+  api.searchParams.set("handle", "@"+(["sparkskye","notsparkskye","sparkyskye"].includes(requestUrl.searchParams.get("channel"))?requestUrl.searchParams.get("channel"):"sparkskye"));
   api.searchParams.set("typeMode", "youtube-tabs-v1");
   const res = await fetch(api.toString(), { cf: { cacheTtl: 300, cacheEverything: true } });
   if (!res.ok) throw new Error(`youtube api ${res.status}`);
   const json = await res.json();
-  const item = (json.items || []).find((x) => String(x.id) === String(id));
+  const item = (json.items || []).find((x) => galleryItemMatches_(x,x.id,id));
   if (!item) throw new Error("video not found");
   return {
     title: item.title || "sparkskye video",
-    description: `${formatViews_(item.viewCount)} views, ${shortDate_(item.publishedAt)}`,
-    image: item.thumbnail || `https://i.ytimg.com/vi/${encodeURIComponent(id)}/hqdefault.jpg`,
+    description: `editing\\${item.type || "video"}\n ${formatViews_(item.viewCount)} views, ${shortDate_(item.publishedAt)}`,
+    image: item.thumbnail || `https://i.ytimg.com/vi/${encodeURIComponent(item.id)}/hqdefault.jpg`,
   };
 }
 
@@ -122,12 +133,12 @@ async function getDesignMeta_(requestUrl, id) {
   const res = await fetch(api.toString(), { cf: { cacheTtl: 300, cacheEverything: true } });
   if (!res.ok) throw new Error(`design api ${res.status}`);
   const json = await res.json();
-  const item = (json.items || []).find((x) => String(x.id) === String(id));
+  const item = (json.items || []).find((x) => galleryItemMatches_(x,x.id,id));
   if (!item) throw new Error("design not found");
   return {
     title: item.name || "sparkskye design",
-    description: formatDesignList_(item) || "design file",
-    image: item.imagePreviewUrl || item.files?.image?.previewUrl || item.thumbnailUrl || "/public/img/favicon.png",
+    description: galleryDescription_("design",item,formatDesignList_(item)),
+    image: showcaseOnly_(item) ? null : (item.imagePreviewUrl || item.files?.image?.previewUrl || item.thumbnailUrl || "/public/img/favicon.png"),
   };
 }
 
@@ -137,14 +148,14 @@ async function getArtMeta_(requestUrl, id) {
   const res = await fetch(api.toString(), { cf: { cacheTtl: 300, cacheEverything: true } });
   if (!res.ok) throw new Error(`art api ${res.status}`);
   const json = await res.json();
-  const item = (json.items || []).find((x) => String(x.id) === String(id));
+  const item = (json.items || []).find((x) => galleryItemMatches_(x,x.id,id));
   if (!item) throw new Error("art not found");
   const isModel = String(item.kind || "").toLowerCase() === "model";
   const isTexture = String(item.kind || "").toLowerCase() === "texture-pack";
   return {
     title: item.name || "sparkskye art",
-    description: formatArtList_(item) || "art file",
-    image: isModel ? null : (isTexture ? (item.thumbnailUrl || item.trailer?.thumbnail || "/public/img/favicon.png") : (item.imagePreviewUrl || item.files?.image?.previewUrl || item.thumbnailUrl || "/public/img/favicon.png")),
+    description: galleryDescription_("art",item,formatArtList_(item)),
+    image: showcaseOnly_(item) ? null : (isModel ? null : (isTexture ? (item.thumbnailUrl || item.trailer?.thumbnail || "/public/img/favicon.png") : (item.imagePreviewUrl || item.files?.image?.previewUrl || item.thumbnailUrl || "/public/img/favicon.png"))),
   };
 }
 
@@ -157,7 +168,7 @@ async function getMapMeta_(requestUrl, id) {
   if (!res.ok) throw new Error(`maps api ${res.status}`);
   const json = await res.json();
   const items = flattenMapItems_(json, game);
-  const item = items.find((x) => String(x.glbId || x.thumbId || "") === String(id));
+  const item = items.find((x) => galleryItemMatches_(x,x.glbId || x.thumbId || "",id));
   if (!item) throw new Error("map not found");
   const image = item.thumbUrl || (item.thumbId ? `/api/file?id=${encodeURIComponent(item.thumbId)}&inline=1` : "/public/img/favicon.png");
   return {
@@ -176,7 +187,7 @@ async function getModelMeta_(requestUrl, id) {
   if (!res.ok) throw new Error(`models api ${res.status}`);
   const json = await res.json();
   const items = flattenModelItems_(json, game);
-  const item = items.find((x) => String(x.modelId || "") === String(id));
+  const item = items.find((x) => galleryItemMatches_(x,x.modelId || "",id));
   if (!item) throw new Error("model not found");
   return {
     title: item.name || "hive model",
@@ -186,8 +197,8 @@ async function getModelMeta_(requestUrl, id) {
 }
 
 function renderShareHtml_({ title, description, image, destination, pageUrl = "", accent = ACCENT }) {
-  const t = esc_(title);
-  const d = esc_(description);
+  const t = esc_(String(title).toLowerCase());
+  const d = esc_(String(description).toLowerCase());
   const img = image ? esc_(image) : "";
   const dest = esc_(destination);
   const url = esc_(pageUrl || destination);

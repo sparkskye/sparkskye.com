@@ -1,3 +1,6 @@
+function galleryItemSlug_(item) { return String(item.name || item.title || "").normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,""); }
+function galleryItemKey_(item, id) { const slug=galleryItemSlug_(item); return slug || String(id); }
+function galleryItemMatches_(item,id,value) { return String(id)===String(value) || galleryItemKey_(item,id)===String(value) || String(value).endsWith("~"+String(id)); }
 import { fetchArtCategories, fetchArtItems, trackedDownloadUrl, driveBrowserDownloadUrl } from "./api.js";
 import {
   qs,
@@ -393,10 +396,23 @@ const wearableCardObserver = new IntersectionObserver((entries)=>{
         const mod=await import('/assets/js/wearable-viewer.js');
         if(!card.isConnected)return;
         const stage=document.createElement('div');stage.className='wearable-card-stage';viewer.appendChild(stage);
-        session=await mod.createWearableViewer(stage,{kind:itemKind(it),textureUrl:imageFile(it)?.previewUrl||imageUrl(it),metadataUrl:it.animationMetadataUrl,card:true});
+        session=await mod.createWearableViewer(stage,{kind:itemKind(it),textureUrl:imageFile(it)?.previewUrl||imageUrl(it),metadata:it.wearableMetadata,metadataUrl:it.animationMetadataUrl,card:true});
         if(!card.isConnected)return;
-        const img=document.createElement('img');img.className='card__thumb';img.alt=it.name||'3D preview';img.src=session.snapshot();
+        const img=document.createElement('img');img.className='card__thumb';img.alt=it.name||'3D preview';const animated=itemKind(it)==='cape' && session.frames>1 && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const frames=animated?Array.from({length:session.frames},(_,i)=>session.snapshotFrame(i)):[session.snapshot()];
+        img.src=frames[0];
         viewer.replaceChildren(img);
+        if(animated){
+          const fps=session.fps,hold=session.hold,start=performance.now();
+          let previous=0;
+          const timer=setInterval(()=>{
+            if(!card.isConnected){clearInterval(timer);capeCardAnimations.delete(card);return;}
+            const slot=Math.floor((performance.now()-start)*fps/1000)%(frames.length+Math.max(0,hold-1));
+            const index=Math.max(0,slot-Math.max(0,hold-1));
+            if(index!==previous){img.src=frames[index];previous=index;}
+          },Math.max(16,1000/fps));
+          capeCardAnimations.set(card,timer);
+        }
       }catch(err){console.warn('Wearable card preview failed',err);if(card.isConnected)viewer.replaceChildren(Object.assign(document.createElement('div'),{className:'card__placeholder',textContent:'PREVIEW FAILED'}))}
       finally{session?.destroy?.()}
     });
@@ -475,7 +491,7 @@ function renderGrid(items) {
 }
 
 function getPreviewlessHref() { const u = new URL(window.location.href); u.searchParams.delete("preview"); return u.toString(); }
-function buildPreviewLink(it) { const url = new URL(`${window.location.origin}/art/`); url.searchParams.set("preview", it.id); return url.toString(); }
+function buildPreviewLink(it) { const url = new URL(`${window.location.origin}/art/`); url.searchParams.set("preview", galleryItemKey_(it,it.id)); return url.toString(); }
 function buildShareLink(it) { return buildPreviewLink(it); }
 
 let wearableSession = null;
@@ -489,7 +505,7 @@ async function showWearablePreview(it) {
     const mod=await import('/assets/js/wearable-viewer.js');
     if(currentGalleryItem!==it) return;
     els.modalViewer.innerHTML='';
-    wearableSession=await mod.createWearableViewer(els.modalViewer,{kind:itemKind(it),textureUrl:url,metadataUrl:it.animationMetadataUrl});
+    wearableSession=await mod.createWearableViewer(els.modalViewer,{kind:itemKind(it),textureUrl:url,metadata:it.wearableMetadata,metadataUrl:it.animationMetadataUrl});
   } catch(e) {
     console.warn('Wearable preview failed',e);
     if(currentGalleryItem===it) showImagePreview(it);
@@ -562,7 +578,7 @@ async function showModelPreview(it) {
       zoom.title='Reset model view';
       zoom.setAttribute('aria-label','Reset model view');
       const initialDistance=camera.position.distanceTo(controls.target);
-      const updateZoom=()=>{zoom.textContent=Math.round(100*initialDistance/Math.max(.001,camera.position.distanceTo(controls.target)))+'%';};
+      const updateZoom=()=>{zoom.textContent=Math.round(100*initialDistance/camera.position.distanceTo(controls.target))+'%';};
       zoom.addEventListener('click',()=>{session.resetView();updateZoom();});
       controls.addEventListener('change',updateZoom);
       updateZoom();
@@ -752,14 +768,14 @@ window.addEventListener('keydown', e => {
   }
 }, true);
 async function addWearableBuyAction(it) {
-  if (itemKind(it) !== "cape" || !it.animationMetadataUrl) return;
-  let metadata;
-  try {
+  if (!isWearable(it)) return;
+  let metadata = { buy: it.buyUrl || it.wearableMetadata?.buy };
+  if (!metadata.buy && it.animationMetadataUrl) try {
     const metadataUrl = new URL(it.animationMetadataUrl, window.location.href);
     metadataUrl.searchParams.set("_metadata_refresh", String(Date.now()));
     const response = await fetch(metadataUrl.href, { cache: "no-store" });
     if (!response.ok) return;
-    metadata = await response.json();
+    metadata = JSON.parse((await response.text()).replace(/^\uFEFF/, ""));
   } catch (error) {
     console.warn("Cape purchase metadata unavailable", error);
     return;
@@ -833,7 +849,7 @@ function openModal(it, opts = {}) {
     setTimeout(() => (copyButton.textContent = "COPY LINK"), 900);
   });
   els.modalActions.appendChild(copyButton);
-  if (itemKind(it) === "cape") void addWearableBuyAction(it);
+  if (isWearable(it)) void addWearableBuyAction(it);
 }
 
 function closeModal(opts = {}) {
@@ -867,7 +883,7 @@ function closeModal(opts = {}) {
 function maybeOpenPreviewFromUrl() {
   const previewId = String(getUrlParam("preview", "") || "").trim();
   if (!previewId) return;
-  const match = state.items.find((it) => String(it.id) === previewId);
+  const match = state.items.find((it) => galleryItemMatches_(it,it.id,previewId));
   if (match) openModal(match, { skipUrlUpdate: true });
 }
 

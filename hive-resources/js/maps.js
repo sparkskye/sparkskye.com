@@ -1,3 +1,6 @@
+function galleryItemSlug_(item) { return String(item.name || item.title || "").normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,""); }
+function galleryItemKey_(item, id) { const slug=galleryItemSlug_(item); return slug || String(id); }
+function galleryItemMatches_(item,id,value) { return String(id)===String(value) || galleryItemKey_(item,id)===String(value) || String(value).endsWith("~"+String(id)); }
 import { fetchMaps, fetchMapGames, fileViewUrl, trackedDownloadUrl, driveBrowserDownloadUrl } from "./api.js";
 import {
   qs,
@@ -62,7 +65,7 @@ const mapView = {
   baseScale: 1,
   zoom: 1,
   minZoom: 0.1,
-  maxZoom: 8,
+  maxZoom: 10,
   x: 0,
   y: 0,
   dragging: false,
@@ -521,7 +524,7 @@ function destroyMapViewer() {
   mapView.baseScale = 1;
   mapView.zoom = 1;
   mapView.minZoom = 0.1;
-  mapView.maxZoom = 8;
+  mapView.maxZoom = 10;
   mapView.x = 0;
   mapView.y = 0;
   mapView.dragging = false;
@@ -551,7 +554,7 @@ function clampMapView() {
   // Pan bounds should NOT tighten/loosen as you zoom.
   // We clamp against the maximum zoomed size so you can always reach edges at any zoom,
   // and still "fly off" the map a bit. HOME snaps back to the clean centered view.
-  const maxOverallScale = (mapView.baseScale || 1) * (mapView.maxZoom || 8);
+  const maxOverallScale = (mapView.baseScale || 1) * (mapView.maxZoom || 10);
   const scaledW = iw * maxOverallScale;
   const scaledH = ih * maxOverallScale;
 
@@ -586,10 +589,10 @@ function applyFitScale_(fitScale) {
   mapView.zoom = 1;
 
   // Allow zooming out a good bit past the fitted view.
-  mapView.minZoom = 0.15;
+  mapView.minZoom = 0.1;
 
   // Cap zoom-in (relative to fit).
-  mapView.maxZoom = 8;
+  mapView.maxZoom = 10;
 
   mapView.x = 0;
   mapView.y = 0;
@@ -629,7 +632,7 @@ function zoomTo_(nextZoom, clientX = null, clientY = null) {
   if (!mapView.viewport || !mapView.img) return;
 
   const oldZoom = mapView.zoom || 1;
-  const clampedZoom = Math.min(mapView.maxZoom || 8, Math.max(mapView.minZoom || 0.15, nextZoom));
+  const clampedZoom = Math.min(mapView.maxZoom || 10, Math.max(mapView.minZoom || 0.1, nextZoom));
   if (!Number.isFinite(clampedZoom)) return;
 
   const oldS = (mapView.baseScale || 1) * oldZoom;
@@ -890,7 +893,7 @@ function buildPreviewLink(it) {
     const mode = it.modeKey && it.modeKey !== "all" ? it.modeKey : "all";
     if (mode && mode !== "all") url.searchParams.set("mode", mode);
   }
-  url.searchParams.set("preview", it.glbId || it.thumbId || "");
+  url.searchParams.set("preview", galleryItemKey_(it,it.glbId || it.thumbId || ""));
   return url.toString();
 }
 
@@ -1041,7 +1044,7 @@ function maybeOpenPreviewFromUrl() {
   if (!previewId) return;
   if (els.modal.classList.contains("is-open") && state.activePreviewId === previewId) return;
 
-  const match = state.items.find((it) => String(it.glbId || it.thumbId || "") === previewId);
+  const match = state.items.find((it) => galleryItemMatches_(it,it.glbId || it.thumbId || "",previewId));
   if (!match) return;
   openModal(match, { skipUrlUpdate: true });
 }

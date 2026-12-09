@@ -44,8 +44,8 @@ function button(label,title,onClick) {
 export async function createWearableViewer(host,opts={}) {
   const isCape=opts.kind==='cape';
   const image=await loadImage(opts.textureUrl);
-  let metadata={};
-  if(opts.metadataUrl){try{const res=await fetch(opts.metadataUrl);if(res.ok)metadata=await res.json()}catch(e){console.warn('Wearable metadata unavailable',e)}}
+  let metadata=opts.metadata || {};
+  if(!opts.metadata && opts.metadataUrl){try{const res=await fetch(opts.metadataUrl,{cache:'no-store'});if(res.ok)metadata=JSON.parse((await res.text()).replace(/^\uFEFF/, ""))}catch(e){console.warn('Wearable metadata unavailable',e)}}
   const slim=!isCape && (metadata.model==='slim'||metadata.armType==='slim'||(metadata.model!=='wide'&&metadata.armType!=='wide'&&slimFromTexture(image)));
   const modelKind=isCape?'cape':slim?'slim':'wide';
   const root=await model(modelKind);
@@ -59,7 +59,7 @@ export async function createWearableViewer(host,opts={}) {
   renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
   renderer.domElement.className='wearable-canvas';host.appendChild(renderer.domElement);
   const controls=new OrbitControls(camera,renderer.domElement);
-  controls.target.copy(center);controls.enableDamping=true;controls.dampingFactor=.08;controls.update();controls.saveState();
+  controls.enablePan=false;controls.target.copy(center);controls.enableDamping=true;controls.dampingFactor=.08;controls.update();controls.saveState();
   const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
   if(!ctx)throw Error('Canvas unavailable');
   // Each frame is a complete cape atlas, preserving its normalized UV layout
@@ -68,7 +68,7 @@ export async function createWearableViewer(host,opts={}) {
   const availableFrames=Math.max(1,Math.floor(image.height/frameHeight));
   const frames=isCape?Math.max(1,Math.min(availableFrames,Math.floor(Number(metadata.frames)||availableFrames))):1;
   const fps=Math.max(.1,Math.min(60,Number(metadata.fps)||10));
-  const hold=Math.max(0,Math.min(600,Math.floor(Number(metadata.firstFrameHold)||0)));
+  const hold=Math.max(0,Math.floor(Number(metadata.firstFrameHold ?? metadata.hold)||0));
   canvas.width=image.width;canvas.height=frameHeight;
   const texture=new THREE.CanvasTexture(canvas);
   texture.flipY=false;texture.colorSpace=THREE.SRGBColorSpace;
@@ -120,8 +120,13 @@ export async function createWearableViewer(host,opts={}) {
   zoomGroup.appendChild(zoomLabel);zoomControls.appendChild(zoomGroup);
   if(!opts.card)host.appendChild(zoomControls);
   const initialDistance=camera.position.distanceTo(controls.target);
+  controls.minDistance=initialDistance/10;
+  controls.maxDistance=initialDistance*10;
+  camera.near=initialDistance/1000;
+  camera.far=Math.max(camera.far,initialDistance*100);
+  camera.updateProjectionMatrix();
   controls.addEventListener('change',()=>{
-    const zoom=Math.round(initialDistance/Math.max(.01,camera.position.distanceTo(controls.target))*100);
+    const zoom=Math.round(initialDistance/camera.position.distanceTo(controls.target)*100);
     zoomLabel.textContent=zoom+'%';
   });
   const ro=new ResizeObserver(()=>resize(host,camera,renderer));ro.observe(host);resize(host,camera,renderer);
@@ -131,8 +136,8 @@ export async function createWearableViewer(host,opts={}) {
     if(disposed)return;
     const delta=Math.min(.05,clock.getDelta());elapsed+=delta;
     if(!reduced&&frames>1){
-      const slot=Math.floor(elapsed*fps)%(frames+hold);
-      const index=slot<hold?0:slot-hold;
+      const slot=Math.floor(elapsed*fps)%(frames+Math.max(0,hold-1));
+      const index=Math.max(0,slot-Math.max(0,hold-1));
       if(index!==previous){paint(index);previous=index}
     }
     if(action)mixer.update(delta);

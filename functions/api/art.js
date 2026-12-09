@@ -130,9 +130,21 @@ async function buildCategory_(category, apiKey, debug) {
 }
 
 // Each PNG is an independent wearable artwork. Matching JSON is metadata only.
+function parseWearableMetadata_(raw) {
+  const text = String(raw).replace(/^\uFEFF/, "").trim();
+  try { return JSON.parse(text); } catch (error) {
+    // Recover only a missing comma between a numeric timing field and the buy key.
+    const repaired = text.replace(/("(?:frames|fps|firstFrameHold|hold)"\s*:\s*\d+(?:\.\d+)?)(\s+)("buy"\s*:)/g, "$1,$2$3");
+    if (repaired === text) throw error;
+    return JSON.parse(repaired);
+  }
+}
+
 async function buildWearableCategory_(category, apiKey, debug) {
   const entries = await listDriveFolderEntries_(category.folderId, apiKey, debug, 'wearables:' + category.key);
-  const jsonByName = new Map((entries.files || []).filter(f => /\.json$/i.test(f.name)).map(f => [stripExtension_(f.name).toLowerCase(), f]));
+  const metadataKey = name => stripExtension_(name).normalize("NFKC").replace(/^\s*[!?]+\s*/, "").trim().toLowerCase();
+  const looseKey = name => metadataKey(name).replace(/[^\p{L}\p{N}]+/gu,"");
+  const jsonByName = new Map((entries.files || []).filter(f => /\.json$/i.test(f.name)).map(f => [metadataKey(f.name), f]));
   const items = [];
   for (const file of entries.files || []) {
     if (!/\.png$/i.test(file.name)) continue;
@@ -141,9 +153,19 @@ async function buildWearableCategory_(category, apiKey, debug) {
     const clean = raw.replace(/^\s*[!?]+\s*/, '');
     const fileId = file.fileId || file.id;
     const info = buildFileInfo_({file,fileId,label:'PNG',canonicalKey:'image',ext:'png',baseName:clean});
-    const metadata = jsonByName.get(raw.toLowerCase()) || jsonByName.get(clean.toLowerCase());
+    const candidates = [...jsonByName.values()].filter(f => looseKey(f.name) === looseKey(file.name));
+    const metadata = jsonByName.get(metadataKey(file.name)) || (candidates.length === 1 ? candidates[0] : null);
+    let buyUrl = "", wearableMetadata = null;
+    if (metadata && apiKey) {
+      try {
+        const data = parseWearableMetadata_(await fetchDriveTextFile_(metadata.fileId || metadata.id, apiKey, debug, "wearable-metadata"));
+        wearableMetadata = data;
+        const url = new URL(String(data.buy || "").trim());
+        if (url.protocol === "https:" && !url.username && !url.password) buyUrl = url.href;
+      } catch (error) { debug.push({step:"wearable-metadata-invalid",name:metadata.name,error:String(error)}); }
+    } else if (!metadata) debug.push({step:"wearable-metadata-unmatched",name:file.name});
     items.push({id:category.key+'-'+fileId,kind:category.key==='skins'?'skin':'cape',name:prettyName_(clean),categoryKey:category.key,categoryLabel:category.label,
-      showcaseOnly,files:{image:info},formats:[info],variations:[info],thumbnailUrl:info.thumbnailUrl,imagePreviewUrl:info.previewUrl,
+      showcaseOnly,buyUrl,wearableMetadata,files:{image:info},formats:[info],variations:[info],thumbnailUrl:info.thumbnailUrl,imagePreviewUrl:info.previewUrl,
       imageCreatedTime:info.createdTime,createdTime:info.createdTime,
       animationMetadataUrl:metadata ? inlineFileUrl_(metadata.fileId || metadata.id,metadata.name,'json') : ''});
   }

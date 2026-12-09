@@ -1,3 +1,6 @@
+function galleryItemSlug_(item) { return String(item.name || item.title || "").normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,""); }
+function galleryItemKey_(item, id) { const slug=galleryItemSlug_(item); return slug || String(id); }
+function galleryItemMatches_(item,id,value) { return String(id)===String(value) || galleryItemKey_(item,id)===String(value) || String(value).endsWith("~"+String(id)); }
 import { fetchModels, fetchModelGames, fileViewUrl, trackedDownloadUrl, driveBrowserDownloadUrl } from "./api.js";
 import {
   qs,
@@ -536,7 +539,7 @@ function buildPreviewLink(it) {
   url.searchParams.set("game", state.game);
   const folder = it.folderKey && it.folderKey !== "root" ? it.folderKey : "all";
   if (folder && folder !== "all") url.searchParams.set("folder", folder);
-  url.searchParams.set("preview", it.modelId);
+  url.searchParams.set("preview", galleryItemKey_(it,it.modelId));
   return url.toString();
 }
 
@@ -668,7 +671,7 @@ function maybeOpenPreviewFromUrl() {
   if (!previewId) return;
   if (els.modal.classList.contains("is-open") && state.activePreviewId === previewId) return;
 
-  const match = state.items.find((it) => String(it.modelId || "") === previewId);
+  const match = state.items.find((it) => galleryItemMatches_(it,it.modelId || "",previewId));
   if (!match) return;
   openModal(match, { skipUrlUpdate: true });
 }

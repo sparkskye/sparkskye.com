@@ -321,9 +321,14 @@ export class ModalPreview {
     this.controls.update();
     this.controls.saveState();
     const initialDistance=this.camera.position.distanceTo(this.controls.target);
+    this.controls.minDistance=initialDistance/10;
+    this.controls.maxDistance=initialDistance*10;
+    this.camera.near=initialDistance/1000;
+    this.camera.far=Math.max(this.camera.far,initialDistance*100);
+    this.camera.updateProjectionMatrix();
     const emitZoom=()=>{
       if(this.disposed)return;
-      const percent=Math.round(100*initialDistance/Math.max(.001,this.camera.position.distanceTo(this.controls.target)));
+      const percent=Math.round(100*initialDistance/this.camera.position.distanceTo(this.controls.target));
       this.container.dispatchEvent(new CustomEvent('spark-model-zoom',{detail:{percent}}));
     };
     this.controls.addEventListener('change',emitZoom);
