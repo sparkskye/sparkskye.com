@@ -1,3 +1,6 @@
+function galleryItemSlug_(item) { return String(item.name || item.title || "").normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,""); }
+function galleryItemKey_(item, id) { const slug=galleryItemSlug_(item); return slug ? slug+"~"+String(id) : String(id); }
+function galleryItemMatches_(item,id,value) { return String(id)===String(value) || galleryItemKey_(item,id)===String(value); }
 import { fetchDesignCategories, fetchDesignItems, trackedDownloadUrl, driveBrowserDownloadUrl } from "./api.js";
 import {
   qs,
@@ -259,7 +262,7 @@ function getPreviewlessHref() {
 
 function buildPreviewLink(it) {
   const url = new URL(`${window.location.origin}/design/`);
-  url.searchParams.set("preview", it.id);
+  url.searchParams.set("preview", galleryItemKey_(it,it.id));
   return url.toString();
 }
 
@@ -578,7 +581,7 @@ function closeModal(opts = {}) {
 function maybeOpenPreviewFromUrl() {
   const previewId = String(getUrlParam("preview", "") || "").trim();
   if (!previewId) return;
-  const match = state.items.find((it) => String(it.id) === previewId);
+  const match = state.items.find((it) => galleryItemMatches_(it,it.id,previewId));
   if (match) openModal(match, { skipUrlUpdate: true });
 }
 
