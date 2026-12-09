@@ -44,8 +44,8 @@ function button(label,title,onClick) {
 export async function createWearableViewer(host,opts={}) {
   const isCape=opts.kind==='cape';
   const image=await loadImage(opts.textureUrl);
-  let metadata={};
-  if(opts.metadataUrl){try{const res=await fetch(opts.metadataUrl,{cache:'no-store'});if(res.ok)metadata=await res.json()}catch(e){console.warn('Wearable metadata unavailable',e)}}
+  let metadata=opts.metadata || {};
+  if(!opts.metadata && opts.metadataUrl){try{const res=await fetch(opts.metadataUrl,{cache:'no-store'});if(res.ok)metadata=JSON.parse((await res.text()).replace(/^\uFEFF/, ""))}catch(e){console.warn('Wearable metadata unavailable',e)}}
   const slim=!isCape && (metadata.model==='slim'||metadata.armType==='slim'||(metadata.model!=='wide'&&metadata.armType!=='wide'&&slimFromTexture(image)));
   const modelKind=isCape?'cape':slim?'slim':'wide';
   const root=await model(modelKind);
@@ -68,7 +68,7 @@ export async function createWearableViewer(host,opts={}) {
   const availableFrames=Math.max(1,Math.floor(image.height/frameHeight));
   const frames=isCape?Math.max(1,Math.min(availableFrames,Math.floor(Number(metadata.frames)||availableFrames))):1;
   const fps=Math.max(.1,Math.min(60,Number(metadata.fps)||10));
-  const hold=Math.max(0,Math.min(600,Math.floor(Number(metadata.firstFrameHold)||0)));
+  const hold=Math.max(0,Math.floor(Number(metadata.firstFrameHold ?? metadata.hold)||0));
   canvas.width=image.width;canvas.height=frameHeight;
   const texture=new THREE.CanvasTexture(canvas);
   texture.flipY=false;texture.colorSpace=THREE.SRGBColorSpace;
@@ -131,8 +131,8 @@ export async function createWearableViewer(host,opts={}) {
     if(disposed)return;
     const delta=Math.min(.05,clock.getDelta());elapsed+=delta;
     if(!reduced&&frames>1){
-      const slot=Math.floor(elapsed*fps)%(frames+hold);
-      const index=slot<hold?0:slot-hold;
+      const slot=Math.floor(elapsed*fps)%(frames+Math.max(0,hold-1));
+      const index=Math.max(0,slot-Math.max(0,hold-1));
       if(index!==previous){paint(index);previous=index}
     }
     if(action)mixer.update(delta);
