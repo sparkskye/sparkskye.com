@@ -1,0 +1,6 @@
+CREATE TABLE IF NOT EXISTS item_stats (
+  item_key TEXT PRIMARY KEY NOT NULL,
+  views INTEGER NOT NULL DEFAULT 0 CHECK (views >= 0),
+  downloads INTEGER NOT NULL DEFAULT 0 CHECK (downloads >= 0),
+  updated_at INTEGER NOT NULL DEFAULT 0
+) WITHOUT ROWID;
