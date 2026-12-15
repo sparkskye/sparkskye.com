@@ -165,7 +165,7 @@ async function getArtMeta_(requestUrl, id) {
   return {
     title: item.name || "sparkskye art",
     description: galleryDescription_("art",item,formatArtList_(item)),
-    image: showcaseOnly_(item) ? null : (["skin","cape","model"].includes(item.kind) ? await generatedPreview_(requestUrl, "art-"+((isModel ? item.files?.gltf || item.files?.glb : item.files?.image)?.id || "")) : (isTexture ? (item.thumbnailUrl || item.trailer?.thumbnail || "/public/img/favicon.png") : (item.imagePreviewUrl || item.files?.image?.previewUrl || item.thumbnailUrl || "/public/img/favicon.png"))),
+    image: (showcaseOnly_(item) && item.kind !== "cape") ? null : (["skin","cape","model"].includes(item.kind) ? await generatedPreview_(requestUrl, "art-"+((isModel ? item.files?.gltf || item.files?.glb : item.files?.image)?.id || "")) : (isTexture ? (item.thumbnailUrl || item.trailer?.thumbnail || "/public/img/favicon.png") : (item.imagePreviewUrl || item.files?.image?.previewUrl || item.thumbnailUrl || "/public/img/favicon.png"))),
   };
 }
 
