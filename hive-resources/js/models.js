@@ -1,3 +1,4 @@
+import {restoreCardSnapshot,saveCardSnapshot} from "/assets/js/card-thumbnails.js";
 import {fetchDownloadBlob} from "/assets/js/download-progress.js";
 function galleryItemSlug_(item) { return String(item.name || item.title || "").normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,""); }
 function galleryItemKey_(item, id) { const slug=galleryItemSlug_(item); return slug || String(id); }
@@ -386,13 +387,17 @@ async function loadCardPreview(card) {
     card._phStop = startDotLoader(ph, "LOADING");
   }
 
-  const preview = new CardPreview(viewer);
-  liveCardPreviews.set(card, preview);
-
   try {
-    await preview.init(modelUrl);
-    const frozen = preview.freezeToImage();
-    liveCardPreviews.delete(card);
+    let frozen=await restoreCardSnapshot(viewer,modelUrl,viewer.dataset.version);
+    if(!card.isConnected)return;
+    if(!frozen){
+      const preview = new CardPreview(viewer);
+      liveCardPreviews.set(card, preview);
+      await preview.init(modelUrl);
+      frozen = preview.freezeToImage();
+      liveCardPreviews.delete(card);
+      if(frozen)void saveCardSnapshot(modelUrl,viewer.dataset.version,frozen);
+    }
     if (!frozen) throw new Error("Failed to freeze preview");
 
     card.dataset.failed = "";
@@ -448,6 +453,7 @@ function renderGrid(items) {
     const view = fileViewUrl(it.modelId);
 
     viewer.dataset.modelUrl = view;
+    viewer.dataset.version = it.modifiedTime || "";
     viewer.dataset.filename = filename;
 
     const ph = document.createElement("div");
@@ -524,7 +530,7 @@ function renderGrid(items) {
       if (!entry.isIntersecting) continue;
       queueCardPreview(entry.target);
     }
-  }, { root: null, threshold: 0.01, rootMargin: "480px 0px 480px 0px" });
+  }, { root: null, threshold: 0.01, rootMargin: "160px 0px 160px 0px" });
 
   for (const card of els.grid.querySelectorAll(".card")) io.observe(card);
 }
