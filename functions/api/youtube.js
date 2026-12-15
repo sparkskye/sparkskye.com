@@ -93,30 +93,24 @@ export async function onRequest(context) {
     }
   }
 
-  // The YouTube Data API does not provide a clean "Shorts vs Videos tab" flag.
-  // Use the public channel tabs as the source of truth for the gallery chips,
-  // then fall back to metadata heuristics only when a tab does not reveal an ID.
+  // Use type-specific upload playlists before HTML or broadcast metadata.
+  // Premieres can have liveStreamingDetails but are ordinary video uploads.
   if (items.length) {
-    try {
-      const tabTypes = await fetchChannelTabTypes_(handle, debug);
-      if (tabTypes.map.size) {
-        items = items.map((item) => {
-          const tabType = tabTypes.map.get(item.id);
-          return tabType ? { ...item, type: tabType, youtubeTab: tabType } : item;
-        });
-      }
-    } catch (error) {
-      debug.attempts.push({ step: "tab-type-map", ok: false, error: String(error?.message || error) });
+    let playlistTypes = new Map();
+    let tabTypes = new Map();
+    if (apiKey) {
+      try { playlistTypes = await fetchPlaylistTypes_(channelId, apiKey, debug); }
+      catch (error) { debug.attempts.push({step:"type-playlists",ok:false,error:String(error?.message||error)}); }
     }
+    if (items.some(item => !playlistTypes.has(item.id))) {
+      try { tabTypes = (await fetchChannelTabTypes_(handle, debug)).map; }
+      catch (error) { debug.attempts.push({step:"tab-type-map",ok:false,error:String(error?.message||error)}); }
+    }
+    items = items.map(item => resolveGalleryType_(item, playlistTypes, tabTypes, handle));
   }
 
-  // Only show completed public videos. Scheduled streams are not published work.
+  // Only show completed public videos.
   items = items.filter(item => !item.isUpcoming && !item.isLiveNow);
-  // This channel has no public livestream archives. YouTube's tab HTML can
-  // contain a video ID outside the actual livestream listing.
-  if (handle.toLowerCase() === "@notsparkskye") {
-    items = items.map(item => item.type === "live" ? { ...item, type: "video", youtubeTab: "video" } : item);
-  }
 
   const responseMaxAge = debugMode ? 0 : 300;
   return jsonResponse_({
@@ -305,6 +299,47 @@ async function fetchJson_(url, ttl, step, debug) {
   return { ok: res.ok, status: res.status, json };
 }
 
+// YouTube's generated playlists mirror the public content categories.
+// These playlist prefixes are not a documented API contract, so retain a
+// conservative fallback when YouTube does not return them.
+async function fetchPlaylistTypes_(channelId, apiKey, debug) {
+  const map = new Map();
+  const suffix = channelId.slice(2);
+  for (const [kind,prefix] of [["live","UULV"],["video","UULF"],["short","UUSH"]]) {
+    let token = "";
+    for (let page=0; page<3; page++) {
+      const url = new URL("https://www.googleapis.com/youtube/v3/playlistItems");
+      url.searchParams.set("part","contentDetails");
+      url.searchParams.set("playlistId",prefix+suffix);
+      url.searchParams.set("maxResults","50");
+      url.searchParams.set("key",apiKey);
+      if (token) url.searchParams.set("pageToken",token);
+      const result=await fetchJson_(url,600,"type-playlist-"+kind+"-"+(page+1),debug);
+      if (!result.ok) break;
+      for (const entry of result.json?.items||[]) {
+        const id=entry.contentDetails?.videoId;
+        if (id) map.set(id,kind);
+      }
+      token=result.json?.nextPageToken||"";
+      if (!token) break;
+    }
+  }
+  return map;
+}
+
+function resolveGalleryType_(item, playlists, tabs, handle) {
+  const knownStreams = new Set(["neUHB8hUpZY","p4AMtcNBZ9o","04E2jMD23DY"]);
+  const known = playlists.get(item.id) || tabs.get(item.id);
+  let type = known || item.type;
+  let source = playlists.has(item.id) ? "playlist" : tabs.has(item.id) ? "tab" : "metadata";
+  if (!known && type === "live") {
+    // Broadcast metadata alone cannot distinguish premieres from streams.
+    type = handle.toLowerCase() === DEFAULT_HANDLE && knownStreams.has(item.id) ? "live" : "video";
+    source = "conservative-fallback";
+  }
+  return {...item,type,youtubeTab:type,typeSource:source};
+}
+
 async function fetchChannelTabTypes_(handle, debug) {
   const base = `https://www.youtube.com/${encodeURIComponent(handle)}`;
   const tabs = [
@@ -363,13 +398,16 @@ function extractIdsFromChannelTab_(html, kind) {
   const tabs = data?.contents?.twoColumnBrowseResultsRenderer?.tabs || [];
   const selected = tabs.find(tab => tab.tabRenderer?.selected)?.tabRenderer;
   if (!selected?.content) return ids;
+  const selectedPath=String(selected.endpoint?.commandMetadata?.webCommandMetadata?.url || "");
+  const expectedPath=kind==="live"?"/streams":kind==="short"?"/shorts":"/videos";
+  if (selectedPath && !selectedPath.split("?")[0].endsWith(expectedPath)) return ids;
   const visit = (node) => {
     if (!node || typeof node !== 'object') return;
     if (Array.isArray(node)) { node.forEach(visit); return; }
     const renderer = node.richItemRenderer?.content || node;
     const id = kind === 'short'
       ? renderer.reelItemRenderer?.videoId || renderer.shortsLockupViewModel?.onTap?.innertubeCommand?.reelWatchEndpoint?.videoId
-      : renderer.videoRenderer?.videoId || renderer.gridVideoRenderer?.videoId;
+      : renderer.videoRenderer?.videoId || renderer.gridVideoRenderer?.videoId || (renderer.lockupViewModel?.contentType === "LOCKUP_CONTENT_TYPE_VIDEO" ? renderer.lockupViewModel.contentId : null);
     if (typeof id === 'string' && /^[a-zA-Z0-9_-]{11}$/.test(id)) ids.add(id);
     for (const [key,value] of Object.entries(node)) {
       if (key === 'metadata' || key === 'trackingParams') continue;
