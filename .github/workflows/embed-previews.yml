@@ -4,14 +4,16 @@ on:
     branches: [testing]
     paths: ['tools/embed-previews/run-request.txt']
   workflow_dispatch:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
 permissions:
   contents: read
 concurrency:
   group: embed-previews-testing
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   generate:
-    if: github.ref == 'refs/heads/testing'
+    if: github.ref == 'refs/heads/testing' || github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -19,6 +21,9 @@ jobs:
       PREVIEW_AUTH: ${{ secrets.PREVIEW_AUTH }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: testing
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
