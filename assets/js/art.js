@@ -257,7 +257,7 @@ function disposeCardPreviews() {
   }
   cardPreviews.clear();
   queuedModelCards.clear();
-  loadingModelCards.clear();
+  // In-flight loads keep their slots until they settle.
   modelPreviewQueue.length = 0;
   io?.disconnect?.();
   io = null;
@@ -279,7 +279,7 @@ function pumpModelPreviewQueue() {
   while (loadingModelCards.size < MAX_MODEL_CARD_LOAD_CONCURRENCY && modelPreviewQueue.length) {
     const card = modelPreviewQueue.shift();
     queuedModelCards.delete(card);
-    if (!card || card.dataset.previewLoaded === "1" || loadingModelCards.has(card)) continue;
+    if (!card?.isConnected || card.dataset.previewLoaded === "1" || loadingModelCards.has(card)) continue;
     loadModelCardPreview(card);
   }
 }
@@ -472,11 +472,11 @@ function renderGrid(items) {
       img.alt = it.name || "Art preview";
       img.decoding = "async";
       const primary=cardThumbUrl(it),fallback=imageUrl(it);
-      img.src=primary;
       img.addEventListener("error", () => {
-        if(!isTexturePackItem(it)&&fallback&&primary!==fallback&&img.src!==new URL(fallback,location.href).href){img.src=fallback;return;}
+        if(!isTexturePackItem(it)&&fallback&&primary!==fallback&&!img.dataset.fullFallback){img.dataset.fullFallback="1";img.src=fallback;return;}
         img.replaceWith(Object.assign(document.createElement("div"), { className: "card__placeholder", textContent: "NO PREVIEW" }));
-      }, { once: true });
+      });
+      img.src=primary;
       viewer.appendChild(img);
     }
 
