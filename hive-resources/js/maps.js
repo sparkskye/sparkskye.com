@@ -1,3 +1,4 @@
+import {smallThumbnail} from "/assets/js/card-thumbnails.js";
 import {fetchDownloadBlob} from "/assets/js/download-progress.js";
 function galleryItemSlug_(item) { return String(item.name || item.title || "").normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,""); }
 function galleryItemKey_(item, id) { const slug=galleryItemSlug_(item); return slug || String(id); }
@@ -409,7 +410,7 @@ function renderGrid(items) {
       if (!src || img.src) continue;
       img.src = src;
     }
-  }, { root: null, threshold: 0.01, rootMargin: "700px 0px 700px 0px" });
+  }, { root: null, threshold: 0.01, rootMargin: "180px 0px 180px 0px" });
 
   for (const it of items) {
     const card = document.createElement("div");
@@ -423,12 +424,14 @@ function renderGrid(items) {
     ph.className = "card__placeholder";
     ph.textContent = "";
 
-    const thumbSrc = it.thumbUrl ? it.thumbUrl : it.thumbId ? fileViewUrl(it.thumbId) : "";
+    const fullThumb = it.thumbUrl || (it.thumbId ? fileViewUrl(it.thumbId) : "");
+    const thumbSrc = smallThumbnail(it.thumbId,"",fullThumb);
 
     if (thumbSrc) {
       const img = document.createElement("img");
       img.className = "card__thumb";
       img.alt = it.name;
+      img.decoding = "async";
       img.dataset.src = thumbSrc;
       imgIO.observe(img);
       ph.style.display = "flex";
@@ -438,6 +441,7 @@ function renderGrid(items) {
         ph.style.display = "none";
       });
       img.addEventListener("error", () => {
+        if(fullThumb&&thumbSrc!==fullThumb&&!img.dataset.fullFallback){img.dataset.fullFallback="1";img.src=fullThumb;return;}
         ph.style.display = "flex";
         ph.textContent = "NO PREVIEW";
       });
