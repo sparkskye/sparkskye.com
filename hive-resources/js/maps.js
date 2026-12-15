@@ -870,6 +870,7 @@ function mountMapPreview(it, thumbSrc) {
 
   img.addEventListener("load", () => {
     if (mapView.img !== img) return;
+    els.modalLoading.classList.remove("is-loading");
     els.modalLoading.style.display = "none";
     resolution.textContent = `${img.naturalWidth} x ${img.naturalHeight} blocks`;
     scheduleFitMapToView();
@@ -878,6 +879,7 @@ function mountMapPreview(it, thumbSrc) {
   img.addEventListener("error", () => {
     if (mapView.img !== img) return;
     els.modalLoading.style.display = "flex";
+    els.modalLoading.classList.remove("is-loading");
     els.modalLoading.textContent = "FAILED TO LOAD";
     resolution.textContent = "";
   });
@@ -956,7 +958,8 @@ function openModal(it, opts = {}) {
   if (!opts.skipUrlUpdate) history.replaceState({}, "", previewLink);
 
   els.modalLoading.style.display = "flex";
-  els.modalLoading.textContent = "Loading…";
+  els.modalLoading.textContent = "LOADING";
+  els.modalLoading.classList.add("is-loading");
   els.modalName.textContent = it.name;
   els.modalPath.textContent = buildPathText(it.gameKey || state.game, it.relPath || it.modeLabel || "");
 
@@ -1025,6 +1028,7 @@ function openModal(it, opts = {}) {
     destroyMapViewer();
     while (els.modalViewer.firstChild) els.modalViewer.removeChild(els.modalViewer.firstChild);
     els.modalViewer.appendChild(els.modalLoading);
+    els.modalLoading.classList.remove("is-loading");
     els.modalLoading.textContent = "NO PREVIEW";
   }
 }
@@ -1034,9 +1038,11 @@ function closeModal(opts = {}) {
   els.modal.classList.remove("is-open");
   els.modal.setAttribute("aria-hidden", "true");
   els.modalLoading.style.display = "flex";
-  els.modalLoading.textContent = "Loading…";
+  els.modalLoading.textContent = "LOADING";
+  els.modalLoading.classList.add("is-loading");
   unlockBodyScroll();
   destroyMapViewer();
+  els.modalLoading.classList.remove("is-loading");
   state.activePreviewId = "";
   state.previewId = "";
   if (!opts.skipUrlRestore) {
