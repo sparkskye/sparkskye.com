@@ -170,7 +170,7 @@ async function getModelMeta_(requestUrl, id) {
   return {
     title: item.name || "hive model",
     description: buildPathText_(game, item.relPath || item.folderLabel || ""),
-    image: showcaseOnly_(item) ? null : await generatedPreview_(requestUrl, "models-"+item.modelId),
+    image: null,
   };
 }
 
