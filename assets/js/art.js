@@ -4,7 +4,7 @@ import {itemStatsKey,attachItemStats,recordItemView,refreshDownloadStats} from "
 function galleryItemSlug_(item) { return String(item.name || item.title || "").normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,""); }
 function galleryItemKey_(item, id) { const slug=galleryItemSlug_(item); return slug || String(id); }
 function galleryItemMatches_(item,id,value) { return String(id)===String(value) || galleryItemKey_(item,id)===String(value) || String(value).endsWith("~"+String(id)); }
-import { fetchArtCategories, fetchArtItems, trackedDownloadUrl, driveBrowserDownloadUrl } from "./api.js";
+import { fetchArtItems, trackedDownloadUrl, driveBrowserDownloadUrl } from "./api.js";
 import {
   qs,
   debounce,
@@ -932,11 +932,7 @@ function showLoading() {
   gridLoadingStop = startDotLoader(els.grid.querySelector(".grid__loading"), "LOADING");
 }
 function stopLoading() { if (gridLoadingStop) gridLoadingStop(); gridLoadingStop = null; }
-async function loadCategories() {
-  const res = await fetchArtCategories().catch(() => ({ categories: [] }));
-  state.categories = Array.isArray(res?.categories) ? res.categories : [];
-  renderCategoryChips();
-}
+
 let artLoadSeq=0;
 async function loadDataAndRender() {
   const mySeq=++artLoadSeq;
@@ -945,6 +941,8 @@ async function loadDataAndRender() {
   const requestedCategory=state.category;
   const res = await fetchArtItems(requestedCategory).catch(() => ({ items: [], groups: [] }));
   if(mySeq!==artLoadSeq)return;
+  if(Array.isArray(res.categories))state.categories=res.categories;
+  renderCategoryChips();
   const direct = Array.isArray(res?.items) ? res.items : [];
   const groups = Array.isArray(res?.groups) ? res.groups : [];
   const activeCategory = String(requestedCategory || "all").toLowerCase();
@@ -1019,8 +1017,7 @@ window.addEventListener("popstate", async () => {
 });
 
 initMobileNav();
-loadCategories()
-  .then(loadDataAndRender)
+loadDataAndRender()
   .catch((err) => {
     console.error("Art gallery failed to initialize", err);
     els.count.textContent = "0 shown";
