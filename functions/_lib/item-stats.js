@@ -1,5 +1,5 @@
 export function validItemKey(key) {
-  return typeof key === "string" && /^(art|design|animations|editing|maps|models):[A-Za-z0-9_:-]{1,240}$/.test(key);
+  return typeof key === "string" && /^(art|design|animations|editing):[A-Za-z0-9_:-]{1,240}$/.test(key);
 }
 
 export function isBot(request) {
