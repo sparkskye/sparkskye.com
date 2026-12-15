@@ -49,6 +49,7 @@ export async function createWearableViewer(host,opts={}) {
   const slim=!isCape && (metadata.model==='slim'||metadata.armType==='slim'||(metadata.model!=='wide'&&metadata.armType!=='wide'&&slimFromTexture(image)));
   const modelKind=isCape?'cape':slim?'slim':'wide';
   const root=await model(modelKind);
+  if(opts.isCurrent&&!opts.isCurrent())return null;
   const scene=new THREE.Scene();scene.add(root);
   const bounds=new THREE.Box3().setFromObject(root);
   const center=bounds.getCenter(new THREE.Vector3()),size=bounds.getSize(new THREE.Vector3());
