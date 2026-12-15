@@ -206,11 +206,29 @@ function renderGrid(items) {
     img.className = "card__thumb";
     img.loading = "lazy";
     img.alt = it.title || "Video thumbnail";
-    img.src = thumbnailUrl(it);
-    img.addEventListener("error", () => {
-      const fallback = it.thumbnail || `https://i.ytimg.com/vi/${it.id}/hqdefault.jpg`;
-      if (img.src !== fallback) img.src = fallback;
-    }, { once: true });
+    const thumbnailCandidates = [...new Set([
+      thumbnailUrl(it),
+      it.thumbnail,
+      `https://i.ytimg.com/vi/${it.id}/hqdefault.jpg`,
+      `https://i.ytimg.com/vi/${it.id}/mqdefault.jpg`
+    ].filter(Boolean))];
+    let thumbnailIndex = 0;
+    function nextThumbnail() {
+      if (thumbnailIndex + 1 < thumbnailCandidates.length) {
+        img.src = thumbnailCandidates[++thumbnailIndex];
+      }
+    }
+    img.addEventListener("error", nextThumbnail);
+    img.addEventListener("load", () => {
+      // YouTube can return a small placeholder as a successfully loaded image.
+      // The optional portrait Shorts thumbnail may be absent.
+      const isPortraitEndpoint = thumbnailCandidates[thumbnailIndex].includes("/oardefault.jpg");
+      if ((isPortraitEndpoint && (img.naturalWidth < 180 || img.naturalHeight <= img.naturalWidth)) ||
+          (img.naturalWidth <= 120 && img.naturalHeight <= 90)) {
+        nextThumbnail();
+      }
+    });
+    img.src = thumbnailCandidates[0];
     viewer.appendChild(img);
 
     const meta = document.createElement("div");
