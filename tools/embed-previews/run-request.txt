@@ -1,1 +1,1 @@
-Initial authorized preview generation test
+Generate portfolio previews only; supersede initial full-gallery run.
