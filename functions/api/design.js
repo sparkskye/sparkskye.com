@@ -79,7 +79,7 @@ export async function onRequest(context) {
   return jsonResponse_({
     root: { id: DESIGN_ROOT_FOLDER_ID, label: "DESIGN" },
     categories,
-    groups,
+    ...(requestUrl.searchParams.get("compact")==="1" ? {} : {groups}),
     items: allItems,
     driveApiEnabled: !!apiKey,
     ...(debugMode ? { debug } : {}),
