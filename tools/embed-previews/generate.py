@@ -24,12 +24,6 @@ def listing():
         f=f.get("image") if k in ("skin","cape") else f.get("gltf") or f.get("glb")
         if not f or not f.get("id"):continue
         yield "art-"+f["id"],dict(kind=k,url=f.get("previewUrl") or fileurl(f["id"]),metadata=i.get("wearableMetadata"),metadataUrl=i.get("animationMetadataUrl"))
-    for game in api("models",list="1").get("games",[]):
-        key=game.get("key") or game.get("slug")
-        if not key:continue
-        for i in items(api("models",game=key)):
-            id=i.get("modelId") or i.get("id") or i.get("fileId")
-            if id and allowed(i):yield "models-"+id,dict(kind="model",url=fileurl(id))
 
 def fingerprint(spec):
     h=hashlib.sha256(json.dumps(spec,sort_keys=True).encode())
