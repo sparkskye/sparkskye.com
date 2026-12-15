@@ -1,3 +1,4 @@
+import {smallThumbnail,setCardImage,previewManifest,renderedPreviewUrl,restoreCardSnapshot,saveCardSnapshot} from "/assets/js/card-thumbnails.js";
 import {fetchDownloadBlob} from "/assets/js/download-progress.js";
 import {itemStatsKey,attachItemStats,recordItemView,refreshDownloadStats} from "/assets/js/item-stats.js";
 function galleryItemSlug_(item) { return String(item.name || item.title || "").normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,""); }
@@ -154,7 +155,8 @@ function cardThumbUrl(it) {
   if (isModelItem(it)) return "";
   if (isWearable(it)) return it.thumbnailUrl || it.imagePreviewUrl;
   if (isTexturePackItem(it)) return it.thumbnailUrl || it.trailer?.thumbnail || "/public/img/favicon.png";
-  return imageUrl(it);
+  const f=firstVariation(it)||it.files?.image;
+  return smallThumbnail(f?.fileId||f?.id,f?.thumbnailUrl||it.thumbnailUrl,imageUrl(it));
 }
 function thumbRatio(it) {
   if (isTexturePackItem(it)) {
@@ -303,13 +305,18 @@ async function loadModelCardPreview(card) {
 
   let preview = null;
   try {
-    const { CardPreview } = await getPreview3dModule();
-    preview = new CardPreview(viewer);
-    cardPreviews.set(card, preview);
-
-    await preview.init(modelUrl);
-    const frozen = preview.freezeToImage();
-    cardPreviews.delete(card);
+    let frozen=await restoreCardSnapshot(viewer,modelUrl,viewer.dataset.version);
+    if(!card.isConnected)return;
+    if(!frozen){
+      const { CardPreview } = await getPreview3dModule();
+      if(!card.isConnected)return;
+      preview = new CardPreview(viewer);
+      cardPreviews.set(card, preview);
+      await preview.init(modelUrl);
+      frozen = preview.freezeToImage();
+      cardPreviews.delete(card);
+      if(frozen)void saveCardSnapshot(modelUrl,viewer.dataset.version,frozen);
+    }
     if (!frozen) throw new Error("Failed to freeze model preview");
 
     card.dataset.failed = "";
@@ -350,6 +357,7 @@ function scheduleModelCardPreview(card, it) {
   if (!viewer || !file || !url) return;
 
   viewer.dataset.modelUrl = url;
+  viewer.dataset.version = file.modifiedTime || "";
   viewer.dataset.filename = filenameFor(it, file);
   card.dataset.modelName = it?.name || file?.name || "model";
 
@@ -371,7 +379,7 @@ function scheduleModelCardPreview(card, it) {
           if (!entry.isIntersecting) continue;
           enqueueModelCardPreview(entry.target);
         }
-      }, { root: null, threshold: 0.01, rootMargin: "480px 0px 480px 0px" });
+      }, { root: null, threshold: 0.01, rootMargin: "160px 0px 160px 0px" });
     }
     io.observe(card);
   } else {
@@ -462,8 +470,11 @@ function renderGrid(items) {
       img.className = "card__thumb";
       img.loading = "lazy";
       img.alt = it.name || "Art preview";
-      img.src = cardThumbUrl(it);
+      img.decoding = "async";
+      const primary=cardThumbUrl(it),fallback=imageUrl(it);
+      img.src=primary;
       img.addEventListener("error", () => {
+        if(!isTexturePackItem(it)&&fallback&&primary!==fallback&&img.src!==new URL(fallback,location.href).href){img.src=fallback;return;}
         img.replaceWith(Object.assign(document.createElement("div"), { className: "card__placeholder", textContent: "NO PREVIEW" }));
       }, { once: true });
       viewer.appendChild(img);
@@ -487,8 +498,24 @@ function renderGrid(items) {
       if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); openModal(it); }
     });
     els.grid.appendChild(card);
-    if (isModelItem(it)) scheduleModelCardPreview(card, it);
-    if (isWearable(it)) { card.__wearableItem=it;wearableCardObserver.observe(card); }
+    if (isModelItem(it)||isWearable(it)) {
+      const fallback=()=>{
+        if(!card.isConnected)return;
+        if(isModelItem(it))scheduleModelCardPreview(card,it);
+        else{card.__wearableItem=it;wearableCardObserver.observe(card);}
+      };
+      const file=isModelItem(it)?modelFile(it):it.files?.image;
+      previewManifest().then(manifest=>{
+        if(!card.isConnected)return;
+        const url=renderedPreviewUrl(manifest,file?.fileId||file?.id);
+        if(!url){fallback();return;}
+        const img=document.createElement("img");img.className="card__thumb card__thumb--rendered";img.alt=it.name||"3D preview";
+        img.loading="lazy";img.decoding="async";
+        img.addEventListener("load",()=>{if(card.isConnected)viewer.querySelector(".card__placeholder")?.remove();},{once:true});
+        img.addEventListener("error",()=>{img.remove();fallback();},{once:true});
+        viewer.append(img);img.src=url;
+      }).catch(fallback);
+    }
   }
 }
 
