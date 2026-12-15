@@ -56,7 +56,8 @@ export function attachItemStats(parent,key,showDownloads=true,modal=false) {
     el.style.fontSize="0.75rem";
     el.style.opacity="0.8";
     el.style.marginTop="0.35rem";
-    parent.appendChild(el);
+    const actions = modal && parent.querySelector(".modal__actions");
+    parent.insertBefore(el,actions || null);
   }
   el.dataset.itemStats=key;
   el.dataset.showDownloads=showDownloads?"1":"0";
