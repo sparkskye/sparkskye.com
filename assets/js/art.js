@@ -479,7 +479,6 @@ function renderGrid(items) {
     meta.appendChild(name);
     meta.appendChild(path);
     card.appendChild(viewer);
-    attachItemStats(meta,itemStatsKey("art",it),!isShowcase(it));
     card.appendChild(meta);
 
     card.addEventListener("click", () => openModal(it));
@@ -814,7 +813,7 @@ function openModal(it, opts = {}) {
   if (!opts.skipUrlUpdate) history.replaceState({}, "", previewLink);
 
   els.modalName.textContent = it.name || "Untitled art";
-  attachItemStats(els.modalName.parentElement,itemStatsKey("art",it),!isShowcase(it),true);
+  attachItemStats(els.modalName.parentElement,itemStatsKey("art",it),!isShowcase(it));
   void recordItemView(itemStatsKey("art",it));
   clearNode(els.modalActions);
   els.modalPath.textContent = formatList(it) || "art";
