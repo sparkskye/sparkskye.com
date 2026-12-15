@@ -111,7 +111,7 @@ export async function fetchDesignCategories() {
 }
 
 export async function fetchDesignItems(category = "all") {
-  const url = siteApiUrl(`/api/design${category && category !== "all" ? `?category=${encodeURIComponent(category)}` : ""}`);
+  const url = siteApiUrl(`/api/design?compact=1${category && category !== "all" ? `&category=${encodeURIComponent(category)}` : ""}`);
   const res = await fetch(url, { cache: "no-store" });
   if (!res.ok) throw new Error(`API ${res.status}: ${await res.text()}`);
   return await res.json();
@@ -125,7 +125,7 @@ export async function fetchAnimationCategories() {
 }
 
 export async function fetchAnimationItems(category = "all") {
-  const url = siteApiUrl(`/api/animations${category && category !== "all" ? `?category=${encodeURIComponent(category)}` : ""}`);
+  const url = siteApiUrl(`/api/animations?compact=1${category && category !== "all" ? `&category=${encodeURIComponent(category)}` : ""}`);
   const res = await fetch(url, { cache: "no-store" });
   if (!res.ok) throw new Error(`API ${res.status}: ${await res.text()}`);
   return await res.json();
@@ -139,7 +139,7 @@ export async function fetchArtCategories() {
 }
 
 export async function fetchArtItems(category = "all") {
-  const url = siteApiUrl(`/api/art${category && category !== "all" ? `?category=${encodeURIComponent(category)}` : ""}`);
+  const url = siteApiUrl(`/api/art?compact=1${category && category !== "all" ? `&category=${encodeURIComponent(category)}` : ""}`);
   const res = await fetch(url, { cache: "no-store" });
   if (!res.ok) throw new Error(`API ${res.status}: ${await res.text()}`);
   return await res.json();
