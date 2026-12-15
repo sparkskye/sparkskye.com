@@ -1,3 +1,4 @@
+import {itemStatsKey,attachItemStats,recordItemView,refreshDownloadStats} from "/assets/js/item-stats.js";
 function galleryItemSlug_(item) { return String(item.name || item.title || "").normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,""); }
 function galleryItemKey_(item, id) { const slug=galleryItemSlug_(item); return slug || String(id); }
 function galleryItemMatches_(item,id,value) { return String(id)===String(value) || galleryItemKey_(item,id)===String(value) || String(value).endsWith("~"+String(id)); }
@@ -247,6 +248,7 @@ function renderGrid(items) {
     meta.appendChild(name);
     meta.appendChild(stats);
     card.appendChild(viewer);
+    attachItemStats(meta,itemStatsKey("editing",it),false);
     card.appendChild(meta);
 
     card.addEventListener("click", () => openModal(it));
@@ -365,6 +367,8 @@ function openModal(it, opts = {}) {
   if (!opts.skipUrlUpdate) history.replaceState({}, "", previewLink);
 
   els.modalName.textContent = it.title || "Untitled video";
+  attachItemStats(els.modalName.parentElement,itemStatsKey("editing",it),false,true);
+  void recordItemView(itemStatsKey("editing",it));
   els.modalPath.textContent = "";
   els.modalWatch.href = it.url || `https://www.youtube.com/watch?v=${it.id}`;
   renderModalStats(it);
