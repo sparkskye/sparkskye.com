@@ -527,17 +527,21 @@ let wearableSession = null;
 async function showWearablePreview(it) {
   wearableSession?.destroy?.(); wearableSession = null;
   panZoomViewer?.destroy?.(); panZoomViewer=null;
-  els.modalViewer.innerHTML='<div class="viewer__loading">LOADING...</div>';
+  els.modalViewer.innerHTML='<div class="viewer__loading is-loading" role="status">LOADING</div>';
+  const loading=els.modalViewer.querySelector(".viewer__loading");
+  const isCurrent=()=>loading.isConnected&&currentGalleryItem===it&&els.modal.classList.contains("is-open")&&!els.modal.classList.contains("is-closing");
   const file=imageFile(it);
   const url=file?.previewUrl || imageUrl(it);
   try {
     const mod=await import('/assets/js/wearable-viewer.js');
-    if(currentGalleryItem!==it) return;
-    els.modalViewer.innerHTML='';
-    wearableSession=await mod.createWearableViewer(els.modalViewer,{kind:itemKind(it),textureUrl:url,metadata:it.wearableMetadata,metadataUrl:it.animationMetadataUrl});
+    if(!isCurrent()) return;
+    const session=await mod.createWearableViewer(els.modalViewer,{kind:itemKind(it),textureUrl:url,metadata:it.wearableMetadata,metadataUrl:it.animationMetadataUrl,isCurrent});
+    if(!isCurrent()){session?.destroy?.();return;}
+    wearableSession=session;
+    loading.remove();
   } catch(e) {
     console.warn('Wearable preview failed',e);
-    if(currentGalleryItem===it) showImagePreview(it);
+    if(isCurrent()) showImagePreview(it);
   }
 }
 function showImagePreview(it) {
@@ -578,7 +582,9 @@ async function showModelPreview(it) {
   panZoomViewer = null;
   try { activeModelModalPreview?.close?.(); } catch {}
   activeModelModalPreview = null;
-  els.modalViewer.innerHTML = '<div class="viewer__loading">LOADING...</div>';
+  els.modalViewer.innerHTML = '<div class="viewer__loading is-loading" role="status">LOADING</div>';
+  const loading=els.modalViewer.querySelector(".viewer__loading");
+  const isCurrent=()=>loading.isConnected&&currentGalleryItem===it&&els.modal.classList.contains("is-open")&&!els.modal.classList.contains("is-closing");
 
   const file = modelFile(it);
   const url = modelPreviewUrl(file);
@@ -588,12 +594,14 @@ async function showModelPreview(it) {
   }
 
   try {
-    els.modalViewer.innerHTML = "";
     const { ModalPreview } = await getPreview3dModule();
-    activeModelModalPreview = new ModalPreview(els.modalViewer);
-    await activeModelModalPreview.open(url);
+    if(!isCurrent())return;
+    const session = new ModalPreview(els.modalViewer);
+    activeModelModalPreview=session;
+    await session.open(url);
+    if(!isCurrent()||activeModelModalPreview!==session)return;
+    loading.remove();
     // Use the same zoom control and stable preview toolbar as image previews.
-    const session=activeModelModalPreview;
     const controls=session.controls;
     const camera=session.camera;
     if(controls && camera){
@@ -616,6 +624,7 @@ async function showModelPreview(it) {
       els.modalViewer.appendChild(zoomControls);
     }
   } catch (err) {
+    if(!isCurrent())return;
     console.warn("Art model modal preview failed", it?.name || file?.name || file?.fileId, err);
     try { activeModelModalPreview?.close?.(); } catch {}
     activeModelModalPreview = null;
@@ -829,6 +838,12 @@ async function addWearableBuyAction(it) {
 function openModal(it, opts = {}) {
   clearTimeout(modalCloseTimer);
   els.modal.classList.remove('is-closing');
+  // Dispose the previous renderer before switching to another media type.
+  wearableSession?.destroy?.(); wearableSession=null;
+  try { activeModelModalPreview?.close?.(); } catch {}
+  activeModelModalPreview=null;
+  els.modalViewer.classList.remove("modal__viewer--model");
+  variantLabelEl?.remove?.();
   currentGalleryItem=it;
   const wasOpen = els.modal.classList.contains("is-open");
   if (!wasOpen) state.lastNonPreviewUrl = getPreviewlessHref();
