@@ -1,3 +1,4 @@
+import {fetchDownloadBlob} from "/assets/js/download-progress.js";
 function galleryItemSlug_(item) { return String(item.name || item.title || "").normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,""); }
 function galleryItemKey_(item, id) { const slug=galleryItemSlug_(item); return slug || String(id); }
 function galleryItemMatches_(item,id,value) { return String(id)===String(value) || galleryItemKey_(item,id)===String(value) || String(value).endsWith("~"+String(id)); }
@@ -796,11 +797,7 @@ async function downloadViaFetch(url, filename, opts = {}) {
 
   try {
     setButton("PREPARING...");
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`Download failed: ${res.status}`);
-
-    setButton("DOWNLOADING...");
-    const blob = await res.blob();
+    const blob = await fetchDownloadBlob(url, filename, () => setButton("DOWNLOADING..."));
     const objectUrl = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = objectUrl;
