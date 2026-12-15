@@ -70,13 +70,17 @@ export async function onRequest(context) {
   const groups = [];
   const allItems = [];
 
-  for (const category of wanted) {
-    const built = await buildCategory_(category, apiKey, debug).catch((err) => {
-      debug.push({ step: "build-category-error", category: category.key, message: String(err?.message || err) });
-      return { items: [] };
-    });
-    groups.push({ key: category.key, label: category.label, folderId: category.folderId, items: built.items });
-    allItems.push(...built.items);
+  // Fetch independent categories concurrently, with bounded fan-out.
+  for (let offset=0; offset<wanted.length; offset+=3) {
+    const chunk=wanted.slice(offset,offset+3);
+    const results=await Promise.all(chunk.map(async category => {
+      const built=await buildCategory_(category,apiKey,debug).catch(err=>{
+        debug.push({step:"build-category-error",category:category.key,message:String(err?.message||err)});
+        return {items:[]};
+      });
+      return {key:category.key,label:category.label,folderId:category.folderId,items:built.items};
+    }));
+    for(const group of results){groups.push(group);allItems.push(...group.items);}
   }
 
   if (selected === "all") groups.unshift({ key: "all", label: "ALL ANIMATION", items: allItems });
