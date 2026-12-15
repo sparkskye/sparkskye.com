@@ -1,3 +1,4 @@
+import {itemStatsKey,attachItemStats,recordItemView,refreshDownloadStats} from "/assets/js/item-stats.js";
 import {smallThumbnail} from "/assets/js/card-thumbnails.js";
 import {fetchDownloadBlob} from "/assets/js/download-progress.js";
 function galleryItemSlug_(item) { return String(item.name || item.title || "").normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,""); }
@@ -48,7 +49,6 @@ const state = {
   lastFocus: null,
   lastNonPreviewUrl: "",
   activePreviewId: "",
-  downloadCountRequest: 0,
 };
 
 let gridLoadingEl = null;
@@ -468,6 +468,7 @@ function renderGrid(items) {
     const dl = it.glbId
       ? trackedDownloadUrl(it.glbId, slugify(it.name) || "map", "glb", {
           kind: "map-glb",
+          item: itemStatsKey("maps",it),
           asset: it.name,
           game: it.gameKey || state.game,
           path: it.relPath || it.modeLabel || "",
@@ -961,6 +962,8 @@ function openModal(it, opts = {}) {
   els.modalLoading.textContent = "LOADING";
   els.modalLoading.classList.add("is-loading");
   els.modalName.textContent = it.name;
+  attachItemStats(els.modalName.parentElement,itemStatsKey("maps",it));
+  void recordItemView(itemStatsKey("maps",it));
   els.modalPath.textContent = buildPathText(it.gameKey || state.game, it.relPath || it.modeLabel || "");
 
   const baseName = slugify(it.name) || "map";
@@ -968,6 +971,7 @@ function openModal(it, opts = {}) {
   const glbDownload = it.glbId
     ? trackedDownloadUrl(it.glbId, baseName, "glb", {
         kind: "map-glb",
+        item: itemStatsKey("maps",it),
         asset: it.name,
         game: it.gameKey || state.game,
         path: it.relPath || it.modeLabel || "",
@@ -991,6 +995,7 @@ function openModal(it, opts = {}) {
   const pngDownload = it.thumbId
     ? trackedDownloadUrl(it.thumbId, baseName, "png", {
         kind: "map-png",
+        item: itemStatsKey("maps",it),
         asset: `${it.name} minimap`,
         game: it.gameKey || state.game,
         path: it.relPath || it.modeLabel || "",
@@ -1225,6 +1230,7 @@ async function downloadViaFetch(url, filename, opts = {}) {
   try {
     setButton("PREPARING...");
     const blob = await fetchDownloadBlob(url, filename, () => setButton("DOWNLOADING..."));
+    refreshDownloadStats(url);
     const objectUrl = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = objectUrl;

@@ -1,10 +1,12 @@
 // Shared website counters. No YouTube views or card impressions are recorded here.
 export function itemStatsKey(gallery, item) {
-  const id = gallery === "editing" ? item.id :
+  const id = gallery === "maps" ? item.glbId || item.thumbId :
+    gallery === "models" ? item.modelId :
+    gallery === "editing" ? item.id :
     [item.categoryKey || "all",item.id].join(":");
-  if (!id || !item.id) return "";
+  if (!id || (!["maps","models"].includes(gallery) && !item.id)) return "";
   const key = gallery + ":" + id;
-  return /^(art|design|animations|editing):[A-Za-z0-9_:-]{1,240}$/.test(key) ? key : "";
+  return /^(art|design|animations|editing|maps|models):[A-Za-z0-9_:-]{1,240}$/.test(key) ? key : "";
 }
 const cached = new Map();
 const pending = new Set();

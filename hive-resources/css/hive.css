@@ -1139,3 +1139,8 @@ body.theme-art .hero__title{
   font-size: 10px !important;
   line-height: 1.35 !important;
 }
+
+/* Plain statistics in expanded previews only. */
+.modal__plain-stats {color:rgba(255,255,255,.55);font-family:MCFive,Minecraftia,monospace;font-size:10px;line-height:1.65;letter-spacing:.3px;text-transform:lowercase;text-align:center;margin:0 0 16px;padding:0;border:0;background:transparent;box-shadow:none;}
+.modal__plain-stats[hidden]{display:none!important;}
+.modal__path:has(~ .modal__plain-stats:not([hidden])){margin-bottom:5px!important;}

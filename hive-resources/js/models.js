@@ -1,3 +1,4 @@
+import {itemStatsKey,attachItemStats,recordItemView,refreshDownloadStats} from "/assets/js/item-stats.js";
 import {restoreCardSnapshot,saveCardSnapshot} from "/assets/js/card-thumbnails.js";
 import {fetchDownloadBlob} from "/assets/js/download-progress.js";
 function galleryItemSlug_(item) { return String(item.name || item.title || "").normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,""); }
@@ -50,7 +51,6 @@ const state = {
   lastFocus: null,
   lastNonPreviewUrl: "",
   activePreviewId: "",
-  downloadCountRequest: 0,
 };
 
 const modalPreview = new ModalPreview(els.modalViewer);
@@ -446,6 +446,7 @@ function renderGrid(items) {
     const filename = `${slugify(it.name)}.gltf`;
     const trackedDownload = trackedDownloadUrl(it.modelId, slugify(it.name) || "model", "gltf", {
       kind: "model-gltf",
+      item: itemStatsKey("models",it),
       asset: it.name,
       game: state.game,
       path: it.relPath || it.folderLabel || "",
@@ -555,44 +556,6 @@ function buildShareLink(it) {
   return buildPreviewLink(it);
 }
 
-function setModalDownloadStat(text, isOff = false) {
-  if (!els.modalDownloads) return;
-  els.modalDownloads.textContent = text;
-  els.modalDownloads.classList.toggle("is-off", !!isOff);
-}
-
-async function refreshModalDownloadStat(modelId) {
-  if (!modelId) {
-    setModalDownloadStat("downloads: —", true);
-    return;
-  }
-
-  const reqId = ++state.downloadCountRequest;
-  setModalDownloadStat("downloads: ...", true);
-
-  try {
-    const stats = await fetchDownloadCount(modelId, "model-gltf");
-    if (reqId !== state.downloadCountRequest) return;
-    if (!stats?.enabled) {
-      setModalDownloadStat("tracking off", true);
-      return;
-    }
-    const count = Number(stats.count) || 0;
-    setModalDownloadStat(`downloads: ${count}`, false);
-  } catch {
-    if (reqId !== state.downloadCountRequest) return;
-    setModalDownloadStat("downloads unavailable", true);
-  }
-}
-
-function bumpModalDownloadStat() {
-  if (!els.modalDownloads) return;
-  const match = els.modalDownloads.textContent.match(/(\d+)/);
-  if (!match) return;
-  const next = Number(match[1]) + 1;
-  setModalDownloadStat(`downloads: ${next}`, false);
-}
-
 async function openModal(it, opts = {}) {
   const wasOpen = els.modal.classList.contains("is-open");
   if (!wasOpen) state.lastNonPreviewUrl = getPreviewlessHref();
@@ -616,6 +579,7 @@ async function openModal(it, opts = {}) {
   const filename = `${baseName}.gltf`;
   const dl = trackedDownloadUrl(it.modelId, baseName, "gltf", {
     kind: "model-gltf",
+    item: itemStatsKey("models",it),
     asset: it.name,
     game: state.game,
     path: it.relPath || it.folderLabel || "",
@@ -623,6 +587,8 @@ async function openModal(it, opts = {}) {
   const view = fileViewUrl(it.modelId);
 
   els.modalName.textContent = it.name;
+  attachItemStats(els.modalName.parentElement,itemStatsKey("models",it));
+  void recordItemView(itemStatsKey("models",it));
   els.modalPath.textContent = buildPathText(state.game, it.relPath || it.folderLabel || "");
   els.modalDownload.href = dl;
   els.modalDownload.download = filename;
@@ -669,8 +635,6 @@ function closeModal(opts = {}) {
   unlockBodyScroll();
   state.activePreviewId = "";
   state.previewId = "";
-  state.downloadCountRequest += 1;
-  setModalDownloadStat("downloads: —", true);
 
   if (!opts.skipUrlRestore) {
     history.replaceState({}, "", state.lastNonPreviewUrl || getPreviewlessHref());
@@ -808,6 +772,7 @@ async function downloadViaFetch(url, filename, opts = {}) {
   try {
     setButton("PREPARING...");
     const blob = await fetchDownloadBlob(url, filename, () => setButton("DOWNLOADING..."));
+    refreshDownloadStats(url);
     const objectUrl = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = objectUrl;
