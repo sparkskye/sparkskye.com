@@ -88,7 +88,7 @@ export async function onRequest(context) {
   return jsonResponse_({
     root: { id: ANIMATION_ROOT_FOLDER_ID, label: "ANIMATION" },
     categories,
-    groups,
+    ...(requestUrl.searchParams.get("compact")==="1" ? {} : {groups}),
     items: allItems,
     driveApiEnabled: !!apiKey,
     ...(debugMode ? { debug } : {}),
