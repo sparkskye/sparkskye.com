@@ -71,13 +71,17 @@ export async function onRequest(context) {
   const groups = [];
   const allItems = [];
 
-  for (const category of wanted) {
-    const built = await buildCategory_(category, apiKey, debug).catch((err) => {
-      debug.push({ step: "build-category-error", category: category.key, message: String(err?.message || err) });
-      return { items: [] };
-    });
-    groups.push({ key: category.key, label: category.label, folderId: category.folderId, items: built.items });
-    allItems.push(...built.items);
+  // Fetch independent categories concurrently, with bounded fan-out.
+  for (let offset=0; offset<wanted.length; offset+=3) {
+    const chunk=wanted.slice(offset,offset+3);
+    const results=await Promise.all(chunk.map(async category => {
+      const built=await buildCategory_(category,apiKey,debug).catch(err=>{
+        debug.push({step:"build-category-error",category:category.key,message:String(err?.message||err)});
+        return {items:[]};
+      });
+      return {key:category.key,label:category.label,folderId:category.folderId,items:built.items};
+    }));
+    for(const group of results){groups.push(group);allItems.push(...group.items);}
   }
 
   if (selected === "all") groups.unshift({ key: "all", label: "ALL ART", items: allItems });
@@ -146,8 +150,9 @@ async function buildWearableCategory_(category, apiKey, debug) {
   const looseKey = name => metadataKey(name).replace(/[^\p{L}\p{N}]+/gu,"");
   const jsonByName = new Map((entries.files || []).filter(f => /\.json$/i.test(f.name)).map(f => [metadataKey(f.name), f]));
   const items = [];
-  for (const file of entries.files || []) {
-    if (!/\.png$/i.test(file.name)) continue;
+  const textures=(entries.files||[]).filter(file=>/\.png$/i.test(file.name));
+  for(let offset=0;offset<textures.length;offset+=4){
+    const batch=await Promise.all(textures.slice(offset,offset+4).map(async file=>{
     const raw = stripExtension_(file.name);
     const showcaseOnly = /^\s*\?/.test(raw);
     const clean = raw.replace(/^\s*[!?]+\s*/, '');
@@ -164,10 +169,12 @@ async function buildWearableCategory_(category, apiKey, debug) {
         if (url.protocol === "https:" && !url.username && !url.password) buyUrl = url.href;
       } catch (error) { debug.push({step:"wearable-metadata-invalid",name:metadata.name,error:String(error)}); }
     } else if (!metadata) debug.push({step:"wearable-metadata-unmatched",name:file.name});
-    items.push({id:category.key+'-'+fileId,kind:category.key==='skins'?'skin':'cape',name:prettyName_(clean),categoryKey:category.key,categoryLabel:category.label,
+    return {id:category.key+'-'+fileId,kind:category.key==='skins'?'skin':'cape',name:prettyName_(clean),categoryKey:category.key,categoryLabel:category.label,
       showcaseOnly,buyUrl,wearableMetadata,files:{image:info},formats:[info],variations:[info],thumbnailUrl:info.thumbnailUrl,imagePreviewUrl:info.previewUrl,
       imageCreatedTime:info.createdTime,createdTime:info.createdTime,
-      animationMetadataUrl:metadata ? inlineFileUrl_(metadata.fileId || metadata.id,metadata.name,'json') : ''});
+      animationMetadataUrl:metadata ? inlineFileUrl_(metadata.fileId || metadata.id,metadata.name,'json') : ''};
+    }));
+    items.push(...batch);
   }
   return {items};
 }
