@@ -4,8 +4,8 @@ function createProgress(filename) {
   if (!tray) {
     const style=document.createElement("style");
     style.textContent=`
-      #download-progress-tray{position:fixed;right:16px;bottom:max(16px,env(safe-area-inset-bottom));z-index:2147483647;display:grid;gap:8px;width:min(350px,calc(100vw - 32px));pointer-events:none}
-      .download-progress{background:#242424;color:#eee;border:1px solid #484848;border-radius:16px;padding:14px 16px;box-shadow:0 8px 30px #0006;font:11px/1.5 MCFive,Minecraftia,monospace;text-align:left}
+      #download-progress-tray{position:fixed;left:50%;top:max(16px,env(safe-area-inset-top));transform:translateX(-50%);z-index:2147483647;display:grid;gap:8px;width:min(350px,calc(100vw - 32px));pointer-events:none}
+      .download-progress{background:#242424;color:#eee;border:var(--ui-border,2px solid #484848);border-radius:16px;padding:14px 16px;box-shadow:0 8px 30px #0006;font:11px/1.5 MCFive,Minecraftia,monospace;text-align:left}
       .download-progress__name{overflow-wrap:anywhere;margin-bottom:8px}
       .download-progress__track{height:6px;border-radius:999px;background:#414141;overflow:hidden}
       .download-progress__fill{height:100%;width:0;background:var(--accent,#f15a38);border-radius:999px;transition:width .15s linear}
