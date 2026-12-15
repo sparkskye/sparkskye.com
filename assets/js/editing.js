@@ -1,4 +1,4 @@
-import {itemStatsKey,attachItemStats,recordItemView,refreshDownloadStats} from "/assets/js/item-stats.js";
+import {itemStatsKey,recordItemView} from "/assets/js/item-stats.js";
 function galleryItemSlug_(item) { return String(item.name || item.title || "").normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,""); }
 function galleryItemKey_(item, id) { const slug=galleryItemSlug_(item); return slug || String(id); }
 function galleryItemMatches_(item,id,value) { return String(id)===String(value) || galleryItemKey_(item,id)===String(value) || String(value).endsWith("~"+String(id)); }
@@ -88,6 +88,7 @@ function itemType(it) {
   if (portrait && seconds > 0 && seconds <= 180) return "short";
   return "video";
 }
+function cardLine(it) { return `${nfmt(it.viewCount)} views, ${shortDate(it.publishedAt)}`; }
 function thumbRatio(it) {
   const type = itemType(it);
   const ratio = String(it.thumbnailAspectRatio || "").trim();
@@ -238,7 +239,15 @@ function renderGrid(items) {
     name.textContent = it.title || "Untitled video";
 
 
+    const stats = document.createElement("div");
+    stats.className = "card__stats";
+    const line = document.createElement("span");
+    line.className = "card__stat";
+    line.textContent = cardLine(it);
+    stats.appendChild(line);
+
     meta.appendChild(name);
+    meta.appendChild(stats);
     card.appendChild(viewer);
     card.appendChild(meta);
 
@@ -269,16 +278,20 @@ function buildShareLink(it) {
 }
 
 function renderModalStats(it) {
+  clearNode(els.modalStats);
   const stats = [
-    `${nfmt(it.viewCount)} YouTube views`,
-    `${nfmt(it.likeCount)} likes`,
-    `${nfmt(it.commentCount)} comments`,
-    `date: ${shortDate(it.publishedAt)}`,
-    `length: ${it.duration || "—"}`,
+    ["views", nfmt(it.viewCount)],
+    ["likes", nfmt(it.likeCount)],
+    ["comments", nfmt(it.commentCount)],
+    ["date", shortDate(it.publishedAt)],
+    ["length", it.duration || "—"],
   ];
-  els.modalStats.className = "modal__plain-stats";
-  els.modalStats.textContent = stats.join(", ");
-  attachItemStats(els.modalStats,itemStatsKey("editing",it),false,true);
+  for (const [label, value] of stats) {
+    const el = document.createElement("span");
+    el.className = "modal__stat";
+    el.textContent = `${label}: ${value}`;
+    els.modalStats.appendChild(el);
+  }
 }
 
 let currentGalleryItem = null, galleryNavigationBusy = false, modalCloseTimer = 0;
