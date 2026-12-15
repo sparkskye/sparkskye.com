@@ -604,7 +604,8 @@ async function openModal(it, opts = {}) {
   els.modal.classList.add("is-open");
   els.modal.setAttribute("aria-hidden", "false");
   els.modalLoading.style.display = "flex";
-  els.modalLoading.textContent = "Loading…";
+  els.modalLoading.textContent = "LOADING";
+  els.modalLoading.classList.add("is-loading");
   state.lastFocus = document.activeElement;
   try { els.modalClose?.focus?.(); } catch {}
   lockBodyScroll();
@@ -645,12 +646,14 @@ async function openModal(it, opts = {}) {
     await modalPreview.open(view);
     if (state.activePreviewId !== it.modelId ||
         !els.modal.classList.contains("is-open")) return;
+    els.modalLoading.classList.remove("is-loading");
     els.modalLoading.style.display = "none";
   } catch (err) {
     if (state.activePreviewId !== it.modelId ||
         !els.modal.classList.contains("is-open")) return;
     console.error(err);
     els.modalLoading.style.display = "flex";
+    els.modalLoading.classList.remove("is-loading");
     els.modalLoading.textContent = "FAILED TO LOAD";
     try { modalPreview.close(); } catch {}
   }
@@ -662,6 +665,7 @@ function closeModal(opts = {}) {
   els.modal.setAttribute("aria-hidden", "true");
   els.modalLoading.style.display = "flex";
   modalPreview.close();
+  els.modalLoading.classList.remove("is-loading");
   unlockBodyScroll();
   state.activePreviewId = "";
   state.previewId = "";
