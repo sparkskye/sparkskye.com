@@ -10,9 +10,13 @@ export function setCardImage(img,primary,fallback=""){
   if(fallback&&fallback!==primary)img.addEventListener("error",()=>{img.src=fallback;},{once:true});
   img.src=primary||fallback;
 }
-let manifestPromise;
+let manifestPromise,manifestTime=0;
 export function previewManifest(){
-  if(!manifestPromise)manifestPromise=fetch("/api/embed-preview-index",{signal:AbortSignal.timeout(5000)}).then(r=>r.ok?r.json():{}).catch(()=>({}));
+  if(!manifestPromise||Date.now()-manifestTime>60000){
+    manifestTime=Date.now();
+    const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),5000);
+    manifestPromise=fetch("/api/embed-preview-index",{signal:controller.signal}).then(r=>r.ok?r.json():{}).catch(()=>({})).finally(()=>clearTimeout(timeout));
+  }
   return manifestPromise;
 }
 export function renderedPreviewUrl(manifest,id){
