@@ -88,7 +88,6 @@ function itemType(it) {
   if (portrait && seconds > 0 && seconds <= 180) return "short";
   return "video";
 }
-function cardLine(it) { return `${nfmt(it.viewCount)} views, ${shortDate(it.publishedAt)}`; }
 function thumbRatio(it) {
   const type = itemType(it);
   const ratio = String(it.thumbnailAspectRatio || "").trim();
@@ -238,17 +237,9 @@ function renderGrid(items) {
     name.className = "card__name";
     name.textContent = it.title || "Untitled video";
 
-    const stats = document.createElement("div");
-    stats.className = "card__stats";
-    const line = document.createElement("span");
-    line.className = "card__stat";
-    line.textContent = cardLine(it);
-    stats.appendChild(line);
 
     meta.appendChild(name);
-    meta.appendChild(stats);
     card.appendChild(viewer);
-    attachItemStats(meta,itemStatsKey("editing",it),false);
     card.appendChild(meta);
 
     card.addEventListener("click", () => openModal(it));
@@ -278,20 +269,16 @@ function buildShareLink(it) {
 }
 
 function renderModalStats(it) {
-  clearNode(els.modalStats);
   const stats = [
-    ["views", nfmt(it.viewCount)],
-    ["likes", nfmt(it.likeCount)],
-    ["comments", nfmt(it.commentCount)],
-    ["date", shortDate(it.publishedAt)],
-    ["length", it.duration || "—"],
+    `${nfmt(it.viewCount)} YouTube views`,
+    `${nfmt(it.likeCount)} likes`,
+    `${nfmt(it.commentCount)} comments`,
+    `date: ${shortDate(it.publishedAt)}`,
+    `length: ${it.duration || "—"}`,
   ];
-  for (const [label, value] of stats) {
-    const el = document.createElement("span");
-    el.className = "modal__stat";
-    el.textContent = `${label}: ${value}`;
-    els.modalStats.appendChild(el);
-  }
+  els.modalStats.className = "modal__plain-stats";
+  els.modalStats.textContent = stats.join(", ");
+  attachItemStats(els.modalStats,itemStatsKey("editing",it),false,true);
 }
 
 let currentGalleryItem = null, galleryNavigationBusy = false, modalCloseTimer = 0;
@@ -367,11 +354,10 @@ function openModal(it, opts = {}) {
   if (!opts.skipUrlUpdate) history.replaceState({}, "", previewLink);
 
   els.modalName.textContent = it.title || "Untitled video";
-  attachItemStats(els.modalName.parentElement,itemStatsKey("editing",it),false,true);
-  void recordItemView(itemStatsKey("editing",it));
   els.modalPath.textContent = "";
   els.modalWatch.href = it.url || `https://www.youtube.com/watch?v=${it.id}`;
   renderModalStats(it);
+  void recordItemView(itemStatsKey("editing",it));
 
   els.modalViewer.innerHTML = "";
   const iframe = document.createElement("iframe");
