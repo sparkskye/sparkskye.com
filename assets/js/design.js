@@ -1,3 +1,4 @@
+import {fetchDownloadBlob} from "/assets/js/download-progress.js";
 import {itemStatsKey,attachItemStats,recordItemView,refreshDownloadStats} from "/assets/js/item-stats.js";
 function galleryItemSlug_(item) { return String(item.name || item.title || "").normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,""); }
 function galleryItemKey_(item, id) { const slug=galleryItemSlug_(item); return slug || String(id); }
@@ -686,10 +687,7 @@ async function downloadViaFetch(url, filename, opts = {}) {
 
   try {
     setButton("PREPARING...");
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`Download failed: ${res.status}`);
-    setButton("DOWNLOADING...");
-    const blob = await res.blob();
+    const blob = await fetchDownloadBlob(url, filename, () => setButton("DOWNLOADING..."));
     refreshDownloadStats(url);
     const objectUrl = URL.createObjectURL(blob);
     const a = document.createElement("a");
