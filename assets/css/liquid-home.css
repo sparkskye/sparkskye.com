@@ -1246,3 +1246,30 @@ body.liquid-home .home-copy > .liquid-footer p {
  .island-stage[data-retracting="true"] .island-hit {width:calc(100% - 220px);height:124px;}
  .island-stage[data-retracting="true"] #island-links {transform:none;}
 }
+
+
+/* Portfolio statistics: plain, compact metadata below the title. */
+.liquid-subpage .modal__plain-stats {
+  color: rgba(255,255,255,.55);
+  font-family: MCFive, Minecraftia, monospace;
+  font-size: 10px;
+  line-height: 1.65;
+  letter-spacing: .3px;
+  text-transform: lowercase;
+  text-align: center;
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow-wrap: anywhere;
+}
+.liquid-subpage .modal__plain-stats[hidden] { display: none !important; }
+.liquid-subpage .modal__name:has(~ .modal__plain-stats:not([hidden])) {
+  margin-bottom: 5px !important;
+}
+.liquid-subpage .modal__variant:not([hidden]):has(~ .modal__plain-stats:not([hidden])) {
+  margin-bottom: 5px !important;
+}
+.liquid-subpage .modal__plain-stats .item-stats--modal[hidden] { display: none !important; }
