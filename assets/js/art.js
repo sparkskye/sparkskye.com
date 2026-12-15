@@ -1,3 +1,4 @@
+import {itemStatsKey,attachItemStats,recordItemView,refreshDownloadStats} from "/assets/js/item-stats.js";
 function galleryItemSlug_(item) { return String(item.name || item.title || "").normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,""); }
 function galleryItemKey_(item, id) { const slug=galleryItemSlug_(item); return slug || String(id); }
 function galleryItemMatches_(item,id,value) { return String(id)===String(value) || galleryItemKey_(item,id)===String(value) || String(value).endsWith("~"+String(id)); }
@@ -478,6 +479,7 @@ function renderGrid(items) {
     meta.appendChild(name);
     meta.appendChild(path);
     card.appendChild(viewer);
+    attachItemStats(meta,itemStatsKey("art",it),!isShowcase(it));
     card.appendChild(meta);
 
     card.addEventListener("click", () => openModal(it));
@@ -637,6 +639,7 @@ function updateVariationLabel(it) {
 function makeDownloadUrl(it, file) {
   return trackedDownloadUrl(file.fileId, slugify(it.name) || "art", extFor(file), {
     kind: `art-${file.key}`,
+        item: itemStatsKey("art",it),
     asset: it.name,
     path: it.categoryLabel || "art",
     label: file.label || file.key,
@@ -811,6 +814,8 @@ function openModal(it, opts = {}) {
   if (!opts.skipUrlUpdate) history.replaceState({}, "", previewLink);
 
   els.modalName.textContent = it.name || "Untitled art";
+  attachItemStats(els.modalName.parentElement,itemStatsKey("art",it),!isShowcase(it),true);
+  void recordItemView(itemStatsKey("art",it));
   clearNode(els.modalActions);
   els.modalPath.textContent = formatList(it) || "art";
   variantLabelEl = null;
@@ -951,6 +956,7 @@ async function downloadViaFetch(url, filename, opts = {}) {
     const res = await fetch(url);
     if (!res.ok) throw new Error(`download ${res.status}`);
     const blob = await res.blob();
+    refreshDownloadStats(url);
     const objectUrl = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = objectUrl;
