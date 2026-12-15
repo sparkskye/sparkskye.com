@@ -1,3 +1,4 @@
+import {itemStatsKey,attachItemStats,recordItemView,refreshDownloadStats} from "/assets/js/item-stats.js";
 function galleryItemSlug_(item) { return String(item.name || item.title || "").normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,""); }
 function galleryItemKey_(item, id) { const slug=galleryItemSlug_(item); return slug || String(id); }
 function galleryItemMatches_(item,id,value) { return String(id)===String(value) || galleryItemKey_(item,id)===String(value) || String(value).endsWith("~"+String(id)); }
@@ -440,6 +441,7 @@ function renderGrid(items) {
     const filename = `${slugify(it.name)}.gltf`;
     const trackedDownload = trackedDownloadUrl(it.modelId, slugify(it.name) || "model", "gltf", {
       kind: "model-gltf",
+      item: itemStatsKey("models",it),
       asset: it.name,
       game: state.game,
       path: it.relPath || it.folderLabel || "",
@@ -492,6 +494,7 @@ function renderGrid(items) {
     meta.appendChild(path);
 
     card.appendChild(viewer);
+    attachItemStats(meta,itemStatsKey("models",it),true);
     card.appendChild(meta);
 
     card.addEventListener("click", (ev) => {
@@ -608,6 +611,7 @@ async function openModal(it, opts = {}) {
   const filename = `${baseName}.gltf`;
   const dl = trackedDownloadUrl(it.modelId, baseName, "gltf", {
     kind: "model-gltf",
+    item: itemStatsKey("models",it),
     asset: it.name,
     game: state.game,
     path: it.relPath || it.folderLabel || "",
@@ -615,6 +619,8 @@ async function openModal(it, opts = {}) {
   const view = fileViewUrl(it.modelId);
 
   els.modalName.textContent = it.name;
+  attachItemStats(els.modalName.parentElement,itemStatsKey("models",it),true,true);
+  void recordItemView(itemStatsKey("models",it));
   els.modalPath.textContent = buildPathText(state.game, it.relPath || it.folderLabel || "");
   els.modalDownload.href = dl;
   els.modalDownload.download = filename;
@@ -801,6 +807,7 @@ async function downloadViaFetch(url, filename, opts = {}) {
 
     setButton("DOWNLOADING...");
     const blob = await res.blob();
+    refreshDownloadStats(url);
     const objectUrl = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = objectUrl;
