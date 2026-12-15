@@ -56,7 +56,7 @@ export async function createWearableViewer(host,opts={}) {
   const camera=new THREE.PerspectiveCamera(38,1,.01,200);
   camera.position.copy(center).add(new THREE.Vector3(isCape?radius*.95:-radius*.95,radius*.35,isCape?radius*1.8:-radius*1.8));
   const renderer=new THREE.WebGLRenderer({alpha:true,antialias:!opts.card,preserveDrawingBuffer:!!opts.card});
-  renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+  renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.setPixelRatio(opts.card?1:Math.min(devicePixelRatio||1,2));
   renderer.domElement.className='wearable-canvas';host.appendChild(renderer.domElement);
   const controls=new OrbitControls(camera,renderer.domElement);
   controls.enablePan=false;controls.target.copy(center);controls.enableDamping=true;controls.dampingFactor=.08;controls.update();controls.saveState();
