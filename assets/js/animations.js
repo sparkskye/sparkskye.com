@@ -1,3 +1,4 @@
+import {smallThumbnail,setCardImage} from "/assets/js/card-thumbnails.js";
 import {fetchDownloadBlob} from "/assets/js/download-progress.js";
 import {itemStatsKey,attachItemStats,recordItemView,refreshDownloadStats} from "/assets/js/item-stats.js";
 function galleryItemSlug_(item) { return String(item.name || item.title || "").normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,""); }
@@ -200,10 +201,9 @@ function renderGrid(items) {
     img.className = "card__thumb";
     img.loading = "lazy";
     img.alt = it.name || "Animation preview";
-    img.src = thumbnailUrl(it);
-    img.addEventListener("error", () => {
-      img.replaceWith(Object.assign(document.createElement("div"), { className: "card__placeholder", textContent: "NO VIDEO PREVIEW" }));
-    }, { once: true });
+    const file=it.files?.thumbnail||it.files?.video;
+    setCardImage(img,smallThumbnail(file?.fileId||file?.id,file?.thumbnailUrl||it.thumbnailUrl),thumbnailUrl(it));
+
     viewer.appendChild(img);
 
     const meta = document.createElement("div");
