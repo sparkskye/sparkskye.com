@@ -344,7 +344,7 @@ function teardownCardPreviewSystem() {
   }
   liveCardPreviews.clear();
   queuedCards.clear();
-  loadingCards.clear();
+  // In-flight loads keep their slots until they settle.
   previewQueue.length = 0;
 }
 
@@ -364,7 +364,7 @@ function pumpPreviewQueue() {
   while (loadingCards.size < MAX_CARD_LOAD_CONCURRENCY && previewQueue.length) {
     const card = previewQueue.shift();
     queuedCards.delete(card);
-    if (!card || card.dataset.previewLoaded === "1" || loadingCards.has(card)) continue;
+    if (!card?.isConnected || card.dataset.previewLoaded === "1" || loadingCards.has(card)) continue;
     loadCardPreview(card);
   }
 }
