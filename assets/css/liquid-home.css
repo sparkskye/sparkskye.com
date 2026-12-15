@@ -1273,3 +1273,9 @@ body.liquid-home .home-copy > .liquid-footer p {
   margin-bottom: 5px !important;
 }
 .liquid-subpage .modal__plain-stats .item-stats--modal[hidden] { display: none !important; }
+
+
+/* Editing retains its original YouTube metadata pills; only tighten title spacing. */
+.liquid-subpage.editing-page .modal__name {
+  margin-bottom: 5px !important;
+}
