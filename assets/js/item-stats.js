@@ -13,9 +13,13 @@ const seen = new Map();
 function display(el, counts) {
   el.hidden = !counts;
   if (!counts) return;
-  const fmt = n => Number(n || 0).toLocaleString("en-US");
-  const views = fmt(counts.views) + (el.dataset.itemStats.startsWith("editing:") ? " site views" : " views");
-  el.textContent = views + (el.dataset.showDownloads === "1" ? " · " + fmt(counts.downloads) + " downloads" : "");
+  const format = (n, label) => {
+    const value = Number(n) || 0;
+    return value.toLocaleString("en-US") + " " + label + (value === 1 ? "" : "s");
+  };
+  const views = format(counts.views, el.dataset.itemStats.startsWith("editing:") ? "site view" : "view");
+  el.textContent = (el.dataset.inlineStats === "1" ? ", " : "") + views +
+    (el.dataset.showDownloads === "1" ? ", " + format(counts.downloads, "download") : "");
 }
 function publish(key, counts) {
   if (!counts) return;
@@ -41,24 +45,27 @@ function enqueue(key) {
   clearTimeout(timer);
   timer=setTimeout(async()=>{
     const keys=[...pending];pending.clear();
-    // Bound the query length and avoid per-card network calls.
+    // Coalesce overlapping requests for expanded previews.
     for(let i=0;i<keys.length;i+=20) await read(keys.slice(i,i+20));
   },0);
 }
-export function attachItemStats(parent,key,showDownloads=true,modal=false) {
-  if (!parent || !key) return;
-  let el=modal ? parent.querySelector(".item-stats--modal") : null;
+// Statistics are rendered only in the expanded preview.
+export function attachItemStats(parent,key,showDownloads=true,inline=false) {
+  if (!parent) return;
+  let el=parent.querySelector(".item-stats--modal");
+  if (!key) { if (el) el.hidden=true; return; }
   if (!el) {
-    el=document.createElement("div");
-    el.className=modal ? "modal__stat item-stats--modal" : "card__path item-stats--card";
-    el.style.fontSize="0.75rem";
-    el.style.opacity="0.8";
-    el.style.marginTop="0.35rem";
-    const actions = modal && parent.querySelector(".modal__actions");
-    parent.insertBefore(el,actions || null);
+    el=document.createElement(inline ? "span" : "div");
+    el.className=inline ? "item-stats--modal" : "modal__plain-stats item-stats--modal";
+    if (inline) parent.appendChild(el);
+    else {
+      const actions=parent.querySelector(".modal__actions");
+      parent.insertBefore(el,actions || null);
+    }
   }
   el.dataset.itemStats=key;
   el.dataset.showDownloads=showDownloads?"1":"0";
+  el.dataset.inlineStats=inline?"1":"0";
   display(el,cached.get(key));
   enqueue(key);
   return el;
