@@ -1,3 +1,4 @@
+import {itemStatsKey,attachItemStats,recordItemView,refreshDownloadStats} from "/assets/js/item-stats.js";
 function galleryItemSlug_(item) { return String(item.name || item.title || "").normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,""); }
 function galleryItemKey_(item, id) { const slug=galleryItemSlug_(item); return slug || String(id); }
 function galleryItemMatches_(item,id,value) { return String(id)===String(value) || galleryItemKey_(item,id)===String(value) || String(value).endsWith("~"+String(id)); }
@@ -217,6 +218,7 @@ function renderGrid(items) {
     meta.appendChild(name);
     meta.appendChild(path);
     card.appendChild(viewer);
+    attachItemStats(meta,itemStatsKey("animations",it),!showcaseOnly(it));
     card.appendChild(meta);
 
     card.addEventListener("click", () => openModal(it));
@@ -263,6 +265,7 @@ function showVideoPreview(it) {
 function makeDownloadUrl(it, file) {
   return trackedDownloadUrl(file.fileId, slugify(it.name) || "animation", extFor(file), {
     kind: `animation-${file.key}`,
+    item: itemStatsKey("animations",it),
     asset: it.name,
     path: it.categoryLabel || "animation",
     label: file.label || file.key,
@@ -386,6 +389,8 @@ function openModal(it, opts = {}) {
   if (!opts.skipUrlUpdate) history.replaceState({}, "", previewLink);
 
   els.modalName.textContent = it.name || "Untitled animation";
+  attachItemStats(els.modalName.parentElement,itemStatsKey("animations",it),!showcaseOnly(it),true);
+  void recordItemView(itemStatsKey("animations",it));
   els.modalPath.textContent = formatList(it) || "video";
   clearNode(els.modalActions);
 
@@ -514,6 +519,7 @@ async function downloadViaFetch(url, filename, opts = {}) {
     const res = await fetch(url);
     if (!res.ok) throw new Error(`download ${res.status}`);
     const blob = await res.blob();
+    refreshDownloadStats(url);
     const objectUrl = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = objectUrl;
