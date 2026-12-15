@@ -1,9 +1,25 @@
 // Only card thumbnails use these helpers; expanded previews still load original assets.
 export function smallThumbnail(id,preferred="",fallback="") {
+  // 1280px wide is approximately 720p for a 16:9 card.
+  const driveThumb=id?"https://drive.google.com/thumbnail?id="+encodeURIComponent(id)+"&sz=w1280":"";
   if(preferred){
-    try{const u=new URL(preferred,location.origin);if(u.hostname==="drive.google.com"&&u.pathname==="/thumbnail"){u.searchParams.set("sz","w480");return u.href;}if(id&&(u.pathname==="/api/file"||u.pathname==="/uc"))return "https://drive.google.com/thumbnail?id="+encodeURIComponent(id)+"&sz=w480";return preferred;}catch{}
+    try{
+      const u=new URL(preferred,location.origin);
+      if(u.hostname==="drive.google.com"&&u.pathname==="/thumbnail"){
+        u.searchParams.set("sz","w1280");return u.href;
+      }
+      // Drive's API often returns a tiny =s220 thumbnail. Request a larger
+      // rendition instead of enlarging the supplied thumbnail in the browser.
+      if(/(^|\.)googleusercontent\.com$/.test(u.hostname)){
+        if(driveThumb)return driveThumb;
+        u.pathname=u.pathname.replace(/=s\d+(?:-[a-z0-9]+)*$/i,"=s1280");
+        return u.href;
+      }
+      if(driveThumb&&(u.pathname==="/api/file"||u.pathname==="/uc"))return driveThumb;
+      return preferred;
+    }catch{}
   }
-  return id?"https://drive.google.com/thumbnail?id="+encodeURIComponent(id)+"&sz=w480":fallback;
+  return driveThumb||fallback;
 }
 export function setCardImage(img,primary,fallback=""){
   img.decoding="async";img.loading="lazy";
