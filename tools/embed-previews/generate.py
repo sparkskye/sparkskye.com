@@ -15,6 +15,8 @@ def items(data):
     return data.get("items",[])+[i for g in data.get("groups",[]) for i in g.get("items",[])]
 def fileurl(id): return "/api/file?id="+id+"&inline=1"
 def allowed(i):
+    # Only rendered cape previews are exempt from the showcase restriction.
+    if i.get("kind") == "cape": return True
     return not i.get("showcaseOnly") and not any(str(f.get("name","")).strip().startswith("?") for f in [i,*i.get("files",{}).values(),*i.get("formats",[]),*i.get("variations",[])] if isinstance(f,dict))
 def listing():
     for i in api("art",category="all").get("items",[]):
@@ -51,14 +53,18 @@ with sync_playwright() as p:
     page=browser.new_page(viewport={"width":512,"height":512},device_scale_factor=1)
     page.set_default_timeout(120000)
     seen=set()
-    for key,spec in listing():
+    pending=list(listing())
+    print(f'Portfolio previews: {len(pending)}',flush=True)
+    for index,(key,spec) in enumerate(pending,1):
+        print(f'[{index}/{len(pending)}] {spec["kind"]} {key}',flush=True)
         if key in seen:continue
         seen.add(key)
         old=existing.get(key+".png") or existing.get(key+".gif")
         try:
             digest=fingerprint(spec)
             if old and old.get("appProperties",{}).get("source")==digest:
-                manifest[key]={"id":old["id"],"ext":old["name"].split(".")[-1],"version":digest[:16]};continue
+                manifest[key]={"id":old["id"],"ext":old["name"].split(".")[-1],"version":digest[:16]}
+                print("Reused",key,flush=True);continue
             page.goto(origin+"/tools/embed-previews/render.html",wait_until="load")
             page.wait_for_function("typeof window.capturePreview === 'function'")
             result=page.evaluate("spec=>window.capturePreview(spec)",spec)
