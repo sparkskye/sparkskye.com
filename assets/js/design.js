@@ -1,3 +1,4 @@
+import {smallThumbnail,setCardImage} from "/assets/js/card-thumbnails.js";
 import {fetchDownloadBlob} from "/assets/js/download-progress.js";
 import {itemStatsKey,attachItemStats,recordItemView,refreshDownloadStats} from "/assets/js/item-stats.js";
 function galleryItemSlug_(item) { return String(item.name || item.title || "").normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,""); }
@@ -226,7 +227,8 @@ function renderGrid(items) {
       img.loading = "lazy";
       img.alt = it.name || "Design preview";
       if (it.imageWidth && it.imageHeight) img.style.setProperty("--thumb-ratio", `${it.imageWidth} / ${it.imageHeight}`);
-      img.src = imageUrl(it);
+      const file=firstVariation(it)||it.files?.image;
+      setCardImage(img,smallThumbnail(file?.fileId||file?.id||it.imageId||it.thumbId,file?.thumbnailUrl||it.thumbnailUrl),imageUrl(it));
       viewer.appendChild(img);
     } else {
       const ph = document.createElement("div");
