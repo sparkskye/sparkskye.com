@@ -1,1 +1,1 @@
-Generate rendered showcase cape previews and portfolio previews.
+Refresh portfolio previews for newly uploaded artwork; scheduled refresh prepared.
