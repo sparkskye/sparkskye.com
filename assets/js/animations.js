@@ -218,7 +218,6 @@ function renderGrid(items) {
     meta.appendChild(name);
     meta.appendChild(path);
     card.appendChild(viewer);
-    attachItemStats(meta,itemStatsKey("animations",it),!showcaseOnly(it));
     card.appendChild(meta);
 
     card.addEventListener("click", () => openModal(it));
@@ -389,7 +388,7 @@ function openModal(it, opts = {}) {
   if (!opts.skipUrlUpdate) history.replaceState({}, "", previewLink);
 
   els.modalName.textContent = it.name || "Untitled animation";
-  attachItemStats(els.modalName.parentElement,itemStatsKey("animations",it),!showcaseOnly(it),true);
+  attachItemStats(els.modalName.parentElement,itemStatsKey("animations",it),!showcaseOnly(it));
   void recordItemView(itemStatsKey("animations",it));
   els.modalPath.textContent = formatList(it) || "video";
   clearNode(els.modalActions);
