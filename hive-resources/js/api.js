@@ -75,7 +75,6 @@ export function trackedDownloadUrl(fileId, filename, ext = "", meta = {}) {
   if (outName) params.set("name", outName);
   if (cleanExt) params.set("ext", cleanExt);
   if (meta.kind) params.set("kind", meta.kind);
-  if (meta.item) params.set("item", meta.item);
   if (meta.asset) params.set("asset", meta.asset);
   if (meta.game) params.set("game", meta.game);
   if (meta.path) params.set("path", meta.path);
