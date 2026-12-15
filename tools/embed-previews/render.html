@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8">
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
+<style>body{margin:0;background:#242424}#stage{width:512px;height:512px}canvas{display:block;width:512px;height:512px}</style>
+<div id="stage"></div>
+<script type="module">
+import {createWearableViewer} from '/assets/js/wearable-viewer.js';
+import {CardPreview} from '/hive-resources/js/preview3d.js';
+window.capturePreview=async ({kind,url,metadata,metadataUrl})=>{
+ const host=document.querySelector('#stage');
+ const composite=data=>new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>{const c=document.createElement('canvas');c.width=c.height=512;const ctx=c.getContext('2d');ctx.fillStyle='#242424';ctx.fillRect(0,0,512,512);ctx.drawImage(i,0,0,512,512);resolve(c.toDataURL('image/png').split(',')[1]);};i.onerror=reject;i.src=data;});
+ if(kind==='cape'||kind==='skin'){
+ const s=await createWearableViewer(host,{kind,textureUrl:url,metadata,metadataUrl,card:true});
+ try{if(s.frames>240)throw Error('Cape exceeds 240 frames');const frames=[];for(let i=0;i<s.frames;i++)frames.push(await composite(s.snapshotFrame(i)));return {frames,fps:s.fps,hold:s.hold};}finally{s.destroy();}
+ }
+ const p=new CardPreview(host);try{await p.init(url);return {frames:[await composite(p.canvas.toDataURL('image/png'))],fps:1,hold:1};}finally{p.destroy();}
+};
+</script>
