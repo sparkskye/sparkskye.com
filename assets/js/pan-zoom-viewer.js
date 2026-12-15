@@ -241,6 +241,11 @@ export function createPanZoomImageViewer({
   shell.appendChild(resolution);
   shell.appendChild(controls);
   container.appendChild(shell);
+  const loading = document.createElement("div");
+  loading.className = "viewer__loading is-loading";
+  loading.textContent = "LOADING";
+  loading.setAttribute("role","status");
+  container.appendChild(loading);
 
   state.shell = shell;
   state.viewport = viewport;
@@ -374,6 +379,7 @@ export function createPanZoomImageViewer({
 
   img.addEventListener("load", () => {
     if (state.img !== img) return;
+    loading.remove();
     const w = img.naturalWidth || 0;
     const h = img.naturalHeight || 0;
     resolution.textContent = w && h ? `${w} x ${h} ${units}` : "";
@@ -386,7 +392,9 @@ export function createPanZoomImageViewer({
 
   img.addEventListener("error", () => {
     if (state.img !== img) return;
-    resolution.textContent = "FAILED TO LOAD";
+    loading.classList.remove("is-loading");
+    loading.textContent = "FAILED TO LOAD";
+    resolution.textContent = "";
     if (typeof onError === "function") onError({ state });
   });
 
