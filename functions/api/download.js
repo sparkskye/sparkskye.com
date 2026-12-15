@@ -20,5 +20,11 @@ export async function onRequest(context) {
     try { await incrementItem(context.env?.ITEM_STATS,key,"downloads"); }
     catch(error) { console.warn("Download counter unavailable",error?.message); }
   }
+  if (validItemKey(key)) {
+    // Each tracked download must reach the counter, even when the file is unchanged.
+    const headers = new Headers(response.headers);
+    headers.set("Cache-Control","no-store");
+    return new Response(response.body,{status:response.status,statusText:response.statusText,headers});
+  }
   return response;
 }
