@@ -1,3 +1,13 @@
+async function generatedPreview_(requestUrl, key) {
+  if (!key) return null;
+  try {
+    const res = await fetch(new URL("/api/embed-preview-index", requestUrl.origin), {cf:{cacheTtl:60,cacheEverything:true}});
+    if (!res.ok) return null;
+    const entry = (await res.json())[key];
+    if (!entry || !/^[A-Za-z0-9_-]+$/.test(entry.id) || !["png","gif"].includes(entry.ext)) return null;
+    return "/api/file?id="+encodeURIComponent(entry.id)+"&inline=1&name=preview."+entry.ext+"&ext="+entry.ext+"&v="+encodeURIComponent(entry.version||"");
+  } catch { return null; }
+}
 function galleryItemSlug_(item) { return String(item.name || item.title || "").normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,""); }
 function galleryItemKey_(item, id) { const slug=galleryItemSlug_(item); return slug || String(id); }
 function galleryItemMatches_(item,id,value) { return String(id)===String(value) || galleryItemKey_(item,id)===String(value) || String(value).endsWith("~"+String(id)); }
@@ -123,7 +133,7 @@ async function getArtMeta_(requestUrl, id) {
   return {
     title: item.name || "sparkskye art",
     description: galleryDescription_("art",item,formatArtList_(item)),
-    image: showcaseOnly_(item) ? null : (isModel ? null : (isTexture ? (item.thumbnailUrl || item.trailer?.thumbnail || "/public/img/favicon.png") : (item.imagePreviewUrl || item.files?.image?.previewUrl || item.thumbnailUrl || "/public/img/favicon.png"))),
+    image: showcaseOnly_(item) ? null : (["skin","cape","model"].includes(item.kind) ? await generatedPreview_(requestUrl, "art-"+((isModel ? item.files?.gltf || item.files?.glb : item.files?.image)?.id || "")) : (isTexture ? (item.thumbnailUrl || item.trailer?.thumbnail || "/public/img/favicon.png") : (item.imagePreviewUrl || item.files?.image?.previewUrl || item.thumbnailUrl || "/public/img/favicon.png"))),
   };
 }
 
@@ -160,7 +170,7 @@ async function getModelMeta_(requestUrl, id) {
   return {
     title: item.name || "hive model",
     description: buildPathText_(game, item.relPath || item.folderLabel || ""),
-    image: null,
+    image: showcaseOnly_(item) ? null : await generatedPreview_(requestUrl, "models-"+item.modelId),
   };
 }
 
