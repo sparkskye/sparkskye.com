@@ -177,6 +177,7 @@ export class CardPreview {
     this.container.appendChild(this.canvas);
 
     this.renderer = makeRenderer(this.canvas, { preserveDrawingBuffer: true });
+    this.renderer.setPixelRatio(1);
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(35, 1, 0.01, 5000);
 
@@ -184,7 +185,8 @@ export class CardPreview {
       if (!this.renderer || !this.camera) return;
       const w = this.container.clientWidth || 1;
       const h = this.container.clientHeight || 1;
-      this.renderer.setSize(w, h, false);
+      const scale = Math.min(1, 512 / Math.max(w,h));
+      this.renderer.setSize(Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale)),false);
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
       this.renderOnce();
@@ -193,8 +195,9 @@ export class CardPreview {
     this.ro = attachResizeObserver(this.container, resize);
     resize();
 
-    this.root = await loadScene(modelUrl);
-    if (this.disposed) return;
+    const root = await loadScene(modelUrl);
+    if (this.disposed) { disposeObject3D(root); return; }
+    this.root = root;
 
     forceNearestAndUnlit(this.root);
     this.scene.add(this.root);
