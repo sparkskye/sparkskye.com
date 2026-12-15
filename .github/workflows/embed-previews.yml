@@ -1,0 +1,27 @@
+name: Generate embed previews
+on:
+  push:
+    branches: [testing]
+    paths: ['tools/embed-previews/run-request.txt']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: embed-previews-testing
+  cancel-in-progress: false
+jobs:
+  generate:
+    if: github.ref == 'refs/heads/testing'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      PREVIEW_SITE: https://testing.sparkskye.com
+      PREVIEW_AUTH: ${{ secrets.PREVIEW_AUTH }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install google-api-python-client google-auth-oauthlib playwright pillow requests
+      - run: python -m playwright install --with-deps chromium
+      - run: python tools/embed-previews/generate.py
