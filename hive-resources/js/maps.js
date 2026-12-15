@@ -1,4 +1,3 @@
-import {itemStatsKey,attachItemStats,recordItemView,refreshDownloadStats} from "/assets/js/item-stats.js";
 function galleryItemSlug_(item) { return String(item.name || item.title || "").normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,""); }
 function galleryItemKey_(item, id) { const slug=galleryItemSlug_(item); return slug || String(id); }
 function galleryItemMatches_(item,id,value) { return String(id)===String(value) || galleryItemKey_(item,id)===String(value) || String(value).endsWith("~"+String(id)); }
@@ -464,7 +463,6 @@ function renderGrid(items) {
     const dl = it.glbId
       ? trackedDownloadUrl(it.glbId, slugify(it.name) || "map", "glb", {
           kind: "map-glb",
-          item: itemStatsKey("maps",it),
           asset: it.name,
           game: it.gameKey || state.game,
           path: it.relPath || it.modeLabel || "",
@@ -492,7 +490,6 @@ function renderGrid(items) {
     meta.appendChild(path);
 
     card.appendChild(viewer);
-    attachItemStats(meta,itemStatsKey("maps",it),true);
     card.appendChild(meta);
 
     card.addEventListener("click", () => openModal(it));
@@ -956,8 +953,6 @@ function openModal(it, opts = {}) {
   els.modalLoading.style.display = "flex";
   els.modalLoading.textContent = "Loading…";
   els.modalName.textContent = it.name;
-  attachItemStats(els.modalName.parentElement,itemStatsKey("maps",it),true,true);
-  void recordItemView(itemStatsKey("maps",it));
   els.modalPath.textContent = buildPathText(it.gameKey || state.game, it.relPath || it.modeLabel || "");
 
   const baseName = slugify(it.name) || "map";
@@ -965,7 +960,6 @@ function openModal(it, opts = {}) {
   const glbDownload = it.glbId
     ? trackedDownloadUrl(it.glbId, baseName, "glb", {
         kind: "map-glb",
-        item: itemStatsKey("maps",it),
         asset: it.name,
         game: it.gameKey || state.game,
         path: it.relPath || it.modeLabel || "",
@@ -989,7 +983,6 @@ function openModal(it, opts = {}) {
   const pngDownload = it.thumbId
     ? trackedDownloadUrl(it.thumbId, baseName, "png", {
         kind: "map-png",
-        item: itemStatsKey("maps",it),
         asset: `${it.name} minimap`,
         game: it.gameKey || state.game,
         path: it.relPath || it.modeLabel || "",
@@ -1225,7 +1218,6 @@ async function downloadViaFetch(url, filename, opts = {}) {
 
     setButton("DOWNLOADING...");
     const blob = await res.blob();
-    refreshDownloadStats(url);
     const objectUrl = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = objectUrl;
