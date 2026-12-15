@@ -1,7 +1,7 @@
 // Only card thumbnails use these helpers; expanded previews still load original assets.
 export function smallThumbnail(id,preferred="",fallback="") {
   if(preferred){
-    try{const u=new URL(preferred,location.origin);if(u.hostname==="drive.google.com"&&u.pathname==="/thumbnail"){u.searchParams.set("sz","w480");return u.href;}return preferred;}catch{}
+    try{const u=new URL(preferred,location.origin);if(u.hostname==="drive.google.com"&&u.pathname==="/thumbnail"){u.searchParams.set("sz","w480");return u.href;}if(id&&(u.pathname==="/api/file"||u.pathname==="/uc"))return "https://drive.google.com/thumbnail?id="+encodeURIComponent(id)+"&sz=w480";return preferred;}catch{}
   }
   return id?"https://drive.google.com/thumbnail?id="+encodeURIComponent(id)+"&sz=w480":fallback;
 }
