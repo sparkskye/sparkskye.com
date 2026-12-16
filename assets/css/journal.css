@@ -40,3 +40,13 @@
 .journal-copyright span{display:block;font-size:10px;color:#858585;margin-top:7px;}
 .journal-spoiler{background:#111;border:0;border-radius:4px;color:transparent;cursor:pointer;font:inherit;}
 .journal-spoiler.revealed{color:var(--text);}
+
+.journal-editor{display:grid;gap:12px;}
+.journal-editor label{font-size:12px;color:var(--muted);}
+.journal-editor input,.journal-editor textarea{width:100%;padding:12px;background:var(--bg);color:var(--text);border:2px solid var(--stroke2);border-radius:12px;font:14px/1.6 system-ui,sans-serif;}
+.journal-editor textarea{resize:vertical;min-height:190px;}
+.journal-editor-toolbar{justify-content:flex-start;}
+.journal-editor-toolbar button{font:11px MCFive,monospace;color:var(--text);background:var(--bg2);border:1px solid var(--stroke2);border-radius:7px;padding:8px;cursor:pointer;}
+.journal-editor-notice{font:13px/1.6 system-ui,sans-serif;color:var(--muted);margin:0;}
+.journal-editor-preview{margin-top:22px;}
+.journal-button:disabled{opacity:.4;cursor:not-allowed;}
