@@ -1,0 +1,37 @@
+/* Journal uses the existing portfolio palette without changing island navigation. */
+.journal-shell,.journal-home{width:min(760px,100%);margin:0 auto;text-align:left;font-family:MCFive,Minecraftia,monospace;color:var(--text);}
+.journal-page{height:auto;min-height:100svh;background:var(--bg);}
+.journal-shell{padding:32px 20px 72px;}
+.journal-home{margin:64px auto 36px;padding:0 4px;}
+.journal-heading{text-align:center;margin:0 0 26px;}
+.journal-heading h1,.journal-heading h2{font:clamp(30px,6vw,42px) MCTen,MCFive,monospace;margin:0;}
+.journal-nav{display:flex;justify-content:space-between;gap:20px;color:var(--muted);font-size:12px;margin:0 0 42px;}
+.journal-nav a:hover,.journal-card a:hover{color:var(--accent);}
+.journal-filters{margin:0 0 30px;display:grid;gap:16px;}
+.journal-tags,.journal-tools{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;}
+.journal-button,.journal-tags button,.journal-tools input,.journal-tools select,.journal-copy{border:2px solid var(--stroke2);background:var(--bg2);color:var(--text);border-radius:999px;padding:10px 14px;font:11px MCFive,monospace;line-height:1.4;}
+.journal-button,.journal-tags button,.journal-copy,.journal-tools select{cursor:pointer;}
+.journal-tags button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);}
+.journal-button:hover,.journal-tags button:hover,.journal-copy:hover{border-color:var(--accent);}
+.journal-tools input{min-width:0;width: min(240px,100%);}
+.journal-home [data-feed],.journal-shell [data-feed]{display:grid;gap:18px;}
+.journal-card{min-width:0;background:var(--panel);border:2px solid var(--stroke);border-radius:var(--radius);padding:clamp(16px,4vw,26px);overflow-wrap:anywhere;text-align:left;}
+.journal-meta,.journal-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;color:var(--muted);font-size:11px;}
+.journal-type{color:var(--accent);}
+.journal-card h2{font:clamp(17px,4vw,23px) MCFive,monospace;line-height:1.5;margin:15px 0;}
+.journal-content{font:14px/1.8 system-ui,sans-serif;letter-spacing:0;color:var(--text);}
+.journal-content p{margin:0 0 1em;}
+.journal-content img,.journal-content video,.journal-cover{display:block;max-width:100%;height:auto;border-radius:12px;margin:14px 0;}
+.journal-content a{color:var(--accent);text-decoration:underline;}
+.journal-content .journal-reference{display:inline-block;border:1px solid var(--stroke2);background:var(--bg2);padding:0 7px;border-radius:6px;text-decoration:none;}
+.journal-content blockquote{border-left:3px solid var(--accent);margin:12px 0;padding-left:12px;color:var(--muted);}
+.journal-content pre{overflow:auto;background:var(--bg);padding:12px;border-radius:8px;}
+.journal-content table{border-collapse:collapse;max-width:100%;display:block;overflow:auto;}
+.journal-content td,.journal-content th{border:1px solid var(--stroke2);padding:6px;}
+.journal-actions{margin-top:20px;}
+.journal-actions a{color:var(--muted);}
+.journal-empty{text-align:center;color:var(--muted);font-size:12px;padding:24px 0;}
+.journal-more,.journal-full-link{display:table;margin:24px auto 0;text-align:center;}
+.journal-more[hidden]{display:none;}
+.journal-home .journal-card{margin:0;}
+@media(max-width:600px){.journal-home{margin-top:48px;}.journal-shell{padding:22px 14px 48px;}}
