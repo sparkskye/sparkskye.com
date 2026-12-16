@@ -8,7 +8,7 @@ function update(){
  try{localStorage.setItem(storage,JSON.stringify({title:title.value,body:body.value}));status.textContent="draft saved on this device";}catch{status.textContent="draft not saved — copy Markdown";}
 }
 title.addEventListener("input",update);body.addEventListener("input",update);
-const formats={bold:["**","**","bold text"],italic:["*","*","italic text"],heading:["## ","","heading"],link:["[","](https://example.com)","link text"],image:["![","](https://example.com/image.png)","description"],quote:["> ","","quote"]};
+const formats={bold:["**","**","bold text"],italic:["*","*","italic text"],bolditalic:["***","***","bold italic text"],underline:["__","__","underlined text"],strike:["~~","~~","struck text"],code:["\x60","\x60","code"],codeblock:["\n\x60\x60\x60\n","\n\x60\x60\x60\n","code"],spoiler:["||","||","spoiler"],quoteblock:[">>> ","","quote block"],subtext:["-# ","","subtext"],heading:["# ","","heading"],link:["[","](https://example.com)","link text"],image:["![","](https://example.com/image.png)","description"],quote:["> ","","quote"]};
 for(const button of document.querySelectorAll("[data-format]"))button.addEventListener("click",()=>{
  const [prefix,suffix,fallback]=formats[button.dataset.format],start=body.selectionStart,end=body.selectionEnd,selection=body.value.slice(start,end)||fallback;
  body.setRangeText(prefix+selection+suffix,start,end,"end");body.focus();body.setSelectionRange(start+prefix.length,start+prefix.length+selection.length);update();
