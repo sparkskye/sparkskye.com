@@ -101,12 +101,12 @@ function makeCard(p){
 }
 if(root){
  const feed=root.querySelector("[data-feed]"),more=root.querySelector("[data-more]"),types=new Set();
- let offset=0,revision=0,controller,searchTimer;
+ let offset=0,revision=0,controller,searchTimer,sort="newest";
  async function load(append=false){
   const rev=++revision;controller?.abort();controller=new AbortController();
   if(!append){offset=0;for(const timer of pending.values())clearTimeout(timer);pending.clear();feed.replaceChildren(node("p","loading journal…","journal-empty"));}
   if(more)more.disabled=true;
-  const q=new URLSearchParams({limit:root.dataset.journal==="home"?"3":"12",offset:String(offset),sort:root.querySelector("[data-sort]")?.value||"newest"});
+  const q=new URLSearchParams({limit:root.dataset.journal==="home"?"3":"12",offset:String(offset),sort});
   for(const t of types)q.append("type",t);
   if(root.dataset.postId)q.set("id",root.dataset.postId);
   const search=root.querySelector("[data-search]")?.value;if(search)q.set("q",search);
@@ -116,6 +116,7 @@ if(root){
     if(!append)feed.replaceChildren();
     for(const post of data.posts)feed.append(makeCard(post));
     offset+=data.posts.length;
+    const count=root.querySelector("#countLabel");if(count)count.textContent=offset+" shown";
     if(!offset)feed.append(node("p","no journal entries yet","journal-empty"));
     if(more)more.hidden=!data.more;
     schedule();
@@ -124,9 +125,9 @@ if(root){
  }
  for(const b of root.querySelectorAll("[data-type]"))b.addEventListener("click",()=>{
    const t=b.dataset.type;if(!t)types.clear();else if(types.has(t))types.delete(t);else types.add(t);
-   for(const el of root.querySelectorAll("[data-type]"))el.setAttribute("aria-pressed",String(el.dataset.type?types.has(el.dataset.type):!types.size));load();
+   for(const el of root.querySelectorAll("[data-type]")){const active=el.dataset.type?types.has(el.dataset.type):!types.size;el.setAttribute("aria-pressed",String(active));el.classList.toggle("is-active",active);}load();
  });
- root.querySelector("[data-sort]")?.addEventListener("change",()=>load());
+ for(const b of root.querySelectorAll("[data-sort-option]"))b.addEventListener("click",()=>{sort=b.dataset.sortOption;for(const el of root.querySelectorAll("[data-sort-option]")){const active=el===b;el.setAttribute("aria-pressed",String(active));el.classList.toggle("is-active",active);}load();});
  root.querySelector("[data-search]")?.addEventListener("input",()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>load(),250);});
  more?.addEventListener("click",()=>load(true));
  for(const event of ["scroll","resize","pageshow"])window.addEventListener(event,schedule,{passive:true});
