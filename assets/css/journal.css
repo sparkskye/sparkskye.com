@@ -50,3 +50,21 @@
 .journal-editor-notice{font:13px/1.6 system-ui,sans-serif;color:var(--muted);margin:0;}
 .journal-editor-preview{margin-top:22px;}
 .journal-button:disabled{opacity:.4;cursor:not-allowed;}
+
+/* Use the same panel, chips, search and liquid navigation as the galleries. */
+.journal-full-page .journal-shell{width:100%;max-width:1200px;padding:0 18px 80px;}
+.journal-full-page #filtersPanel{margin-bottom:18px;}
+.journal-full-page [data-feed]{width:min(760px,100%);margin:0 auto;}
+.journal-full-page #filtersPanel .panel__row--search{justify-content:center;}
+.journal-full-page #searchInput{width:min(220px,100%) !important;max-width:100% !important;}
+.journal-full-page .island-toggle{color:#10141c;}
+.journal-content{font-size:16px;line-height:1.55;}
+.journal-content h1,.journal-content h2,.journal-content h3,.journal-content h4,.journal-content h5,.journal-content h6{font-family:system-ui,sans-serif;font-weight:700;line-height:1.25;margin:1em 0 .35em;letter-spacing:normal;color:var(--text);}
+.journal-content h1{font-size:1.6em}.journal-content h2{font-size:1.35em}.journal-content h3{font-size:1.15em}.journal-content h4,.journal-content h5,.journal-content h6{font-size:1em}
+.journal-content .journal-subtext{font-size:.78em;color:var(--muted);}
+.journal-content code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.88em;background:#141414;border-radius:3px;padding:.12em .28em;}
+.journal-content pre{white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid var(--stroke2);}
+.journal-content pre code{background:none;padding:0;font-size:.9em;}
+.journal-content blockquote{border-left:3px solid #777;border-radius:2px;margin:8px 0;padding:2px 0 2px 12px;}
+.journal-content ul,.journal-content ol{padding-left:1.6em;margin:8px 0;}
+@media(max-width:600px){.journal-full-page .journal-shell{padding:0 18px 48px;}}
