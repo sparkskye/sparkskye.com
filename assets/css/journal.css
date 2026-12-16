@@ -35,3 +35,8 @@
 .journal-more[hidden]{display:none;}
 .journal-home .journal-card{margin:0;}
 @media(max-width:600px){.journal-home{margin-top:48px;}.journal-shell{padding:22px 14px 48px;}}
+
+.journal-copyright{margin:0 auto 20px;text-align:center;color:#aaa;font:11px/1.8 MCFive,monospace;}
+.journal-copyright span{display:block;font-size:10px;color:#858585;margin-top:7px;}
+.journal-spoiler{background:#111;border:0;border-radius:4px;color:transparent;cursor:pointer;font:inherit;}
+.journal-spoiler.revealed{color:var(--text);}
