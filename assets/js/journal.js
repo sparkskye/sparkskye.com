@@ -20,26 +20,30 @@ function link(label,href){
   return a;
 }
 function inline(parent,text,depth=0){
-  if(depth>5){parent.append(document.createTextNode(text));return;}
-  const pattern=/!\[([^\]]*)\]\(([^)\s]+)\)|\[([^\]]+)\]\(([^)\s]+)\)|(\x60[^\x60\n]+\x60)|(\*\*[^*\n]+\*\*|__[^_\n]+__|~~[^~\n]+~~|\|\|[^|\n]+\|\||\*[^*\n]+\*|_[^_\n]+_)|(https?:\/\/[^\s<>]+)/g;
+  if(depth>8){parent.append(document.createTextNode(text));return;}
+  // Prefer longer Discord delimiters; code and escapes never recurse.
+  const pattern=/\\([\\*_~|#>\x60\[\]])|!\[([^\]]*)\]\(([^)\s]+)\)|\[([^\]]+)\]\(([^)\s]+)\)|(\x60{1,2})([^\x60\n]+)\6|(__\*\*\*.+?\*\*\*__|__\*\*.+?\*\*__|__\*.+?\*__|___.+?___|\*\*\*.+?\*\*\*|\*\*.+?\*\*|__.+?__|~~.+?~~|\|\|.+?\|\||\*[^*\n]+\*|_[^_\n]+_)|(https?:\/\/[^\s<>]+)/g;
   let pos=0;
   for(const m of text.matchAll(pattern)){
     parent.append(document.createTextNode(text.slice(pos,m.index)));
-    if(m[1]!==undefined){
-      const src=url(m[2]);
+    if(m[1]!==undefined){parent.append(document.createTextNode(m[1]));}
+    else if(m[2]!==undefined){
+      const src=url(m[3]);
       if(src){const video=/\.(mp4|webm|ogv)(?:[?#]|$)/i.test(src);const media=node(video?"video":"img");media.src=src;
-        if(video){media.controls=true;media.preload="metadata";}else{media.alt=m[1];media.loading="lazy";media.decoding="async";}
+        if(video){media.controls=true;media.preload="metadata";}else{media.alt=m[2];media.loading="lazy";media.decoding="async";}
         parent.append(media);}
       else parent.append(document.createTextNode(m[0]));
-    }else if(m[3]!==undefined){parent.append(link(m[3],m[4]));}
-    else if(m[5]){parent.append(node("code",m[5].slice(1,-1)));}
-    else if(m[6]){
-      const mark=m[6].slice(0,2),size=["**","__","~~","||"].includes(mark)?2:1;
-      const el=node(mark==="~~"?"s":mark==="||"?"button":size===2?"strong":"em");
-      if(mark==="||"){el.type="button";el.className="journal-spoiler";el.setAttribute("aria-label","Reveal spoiler");el.addEventListener("click",()=>el.classList.toggle("revealed"));}
-      inline(el,m[6].slice(size,-size),depth+1);parent.append(el);
+    }else if(m[4]!==undefined){parent.append(link(m[4],m[5]));}
+    else if(m[6]){parent.append(node("code",m[7]));}
+    else if(m[8]){
+      const raw=m[8], formats=[["__***",["u","strong","em"]],["__**",["u","strong"]],["__*",["u","em"]],["___",["u","em"]],["***",["strong","em"]],["**",["strong"]],["__",["u"]],["~~",["s"]],["||",["button"]],["*",["em"]],["_",["em"]]];
+      const [mark,tags]=formats.find(([marker])=>raw.startsWith(marker));
+      let outer=node(tags[0]),inner=outer;
+      for(const tag of tags.slice(1)){const child=node(tag);inner.append(child);inner=child;}
+      if(mark==="||"){outer.type="button";outer.className="journal-spoiler";outer.setAttribute("aria-label","Reveal spoiler");outer.addEventListener("click",()=>outer.classList.toggle("revealed"));}
+      inline(inner,raw.slice(mark.length,-mark.length),depth+1);parent.append(outer);
     }else{
-      const clean=m[7].replace(/[.,!?;:]+$/,"");parent.append(link(clean,clean),document.createTextNode(m[7].slice(clean.length)));
+      const clean=m[9].replace(/[.,!?;:]+$/,"");parent.append(link(clean,clean),document.createTextNode(m[9].slice(clean.length)));
     }
     pos=m.index+m[0].length;
   }
@@ -50,12 +54,21 @@ export function renderMarkdown(text){
   const lines=String(text||"").replace(/\r\n?/g,"\n").split("\n");
   let paragraph=[],list=null;
   function flush(){if(paragraph.length){const p=node("p");paragraph.forEach((l,i)=>{if(i)p.append(node("br"));inline(p,l);});box.append(p);paragraph=[];}list=null;}
+  function quote(content){const q=node("blockquote");content.forEach((l,i)=>{if(i)q.append(node("br"));inline(q,l);});box.append(q);}
   for(let i=0;i<lines.length;i++){
     const line=lines[i],heading=line.match(/^(#{1,6})\s+(.+)$/),bullet=line.match(/^\s*(?:([-*+])|(\d+)\.)\s+(.+)$/);
-    if(/^(\x60{3}|~{3})/.test(line)){flush();const code=[];const fence=line.slice(0,3);while(++i<lines.length&&!lines[i].startsWith(fence))code.push(lines[i]);const pre=node("pre");pre.append(node("code",code.join("\n")));box.append(pre);}
-    else if(heading){flush();const h=node("h"+Math.min(6,heading[1].length+2));inline(h,heading[2]);box.append(h);}
-    else if(/^>\s?/.test(line)){flush();const q=node("blockquote");inline(q,line.replace(/^>\s?/,""));box.append(q);}
-    else if(bullet){if(paragraph.length)flush();const tag=bullet[2]?"OL":"UL";if(!list||list.tagName!==tag){list=node(tag.toLowerCase());box.append(list);}const li=node("li");inline(li,bullet[3]);list.append(li);}
+    const fence=line.match(/^\s*(\x60{3,}|~{3,})(.*)$/);
+    if(fence){
+      flush();const code=[],marker=fence[1],rest=fence[2];let language="";
+      if(rest.endsWith(marker)){code.push(rest.slice(0,-marker.length));}
+      else{language=rest.trim();while(++i<lines.length&&!lines[i].trim().startsWith(marker))code.push(lines[i]);}
+      const pre=node("pre"),c=node("code",code.join("\n"));if(/^[a-zA-Z0-9_+-]{1,32}$/.test(language))c.dataset.language=language;pre.append(c);box.append(pre);
+    }
+    else if(heading){flush();const h=node("h"+heading[1].length);inline(h,heading[2]);box.append(h);}
+    else if(/^-#\s+/.test(line)){flush();const p=node("div",undefined,"journal-subtext");inline(p,line.replace(/^-#\s+/,""));box.append(p);}
+    else if(/^>>>\s?/.test(line)){flush();quote([line.replace(/^>>>\s?/,""),...lines.slice(i+1)]);break;}
+    else if(/^>\s?/.test(line)){flush();const content=[line.replace(/^>\s?/,"")];while(i+1<lines.length&&/^>\s?/.test(lines[i+1])&&!/^>>>/.test(lines[i+1]))content.push(lines[++i].replace(/^>\s?/,""));quote(content);}
+    else if(bullet){if(paragraph.length)flush();const tag=bullet[2]?"OL":"UL";if(!list||list.tagName!==tag){list=node(tag.toLowerCase());if(bullet[2])list.start=Number(bullet[2]);box.append(list);}const li=node("li");inline(li,bullet[3]);list.append(li);}
     else if(!line.trim()){flush();}
     else{list=null;paragraph.push(line);}
   }
