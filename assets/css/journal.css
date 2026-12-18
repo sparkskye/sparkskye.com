@@ -78,3 +78,8 @@ body.journal-page .chip.is-active{background:#00aaff!important;border-color:#00a
 .journal-editor .journal-actions{justify-content:center;gap:12px;margin-top:8px;}
 .journal-editor #draft-status{display:block;text-align:left;color:var(--muted);font-size:11px;}
 #memo-list>div{justify-content:center;}
+
+.journal-home-preview{display:block;color:var(--text);text-decoration:none;cursor:pointer;}
+.journal-home-preview h2{margin:0 0 10px;}
+.journal-home-preview .journal-content{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;max-height:4.65em;}
+.journal-home-preview:hover{border-color:var(--accent);}
