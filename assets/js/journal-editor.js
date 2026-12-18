@@ -8,11 +8,6 @@ function update(){
  try{localStorage.setItem(storage,JSON.stringify({title:title.value,body:body.value}));status.textContent="draft saved on this device";}catch{status.textContent="draft not saved — copy Markdown";}
 }
 title.addEventListener("input",update);body.addEventListener("input",update);
-const formats={bold:["**","**","bold text"],italic:["*","*","italic text"],bolditalic:["***","***","bold italic text"],underline:["__","__","underlined text"],strike:["~~","~~","struck text"],code:["\x60","\x60","code"],codeblock:["\n\x60\x60\x60\n","\n\x60\x60\x60\n","code"],spoiler:["||","||","spoiler"],quoteblock:[">>> ","","quote block"],subtext:["-# ","","subtext"],heading:["# ","","heading"],link:["[","](https://example.com)","link text"],image:["![","](https://example.com/image.png)","description"],quote:["> ","","quote"]};
-for(const button of document.querySelectorAll("[data-format]"))button.addEventListener("click",()=>{
- const [prefix,suffix,fallback]=formats[button.dataset.format],start=body.selectionStart,end=body.selectionEnd,selection=body.value.slice(start,end)||fallback;
- body.setRangeText(prefix+selection+suffix,start,end,"end");body.focus();body.setSelectionRange(start+prefix.length,start+prefix.length+selection.length);update();
-});
 document.querySelector("#copy-draft").addEventListener("click",async()=>{const value="# "+title.value+"\n\n"+body.value;try{await navigator.clipboard.writeText(value);status.textContent="Markdown copied";}catch{window.prompt("Copy Markdown",value);}});
 update();
 
@@ -51,6 +46,7 @@ driveButton.onclick=async()=>{
  const client=google.accounts.oauth2.initTokenClient({client_id:"1069489728856-epn0qnpo44b2polr6j3sciud364kkv27.apps.googleusercontent.com",scope:"https://www.googleapis.com/auth/drive.file",callback:async response=>{
  if(response.error){status.textContent=response.error;return;}
  driveToken=response.access_token;driveExpiry=Date.now()+Number(response.expires_in)*1000;
+ if(await checkFolder()){driveButton.textContent="Google Drive connected";status.textContent="Journal folder authorized";return;}
  const view=new google.picker.DocsView(google.picker.ViewId.FOLDERS).setIncludeFolders(true).setSelectFolderEnabled(true);
  new google.picker.PickerBuilder().addView(view).setOAuthToken(driveToken).setDeveloperKey("AIzaSyA4GTD-6cdOWMJ_KiCx6d8mr3ALa2HNC70").setAppId("1069489728856").setOrigin(location.origin).setCallback(async data=>{
  if(data.action!==google.picker.Action.PICKED)return;
@@ -62,3 +58,34 @@ driveButton.onclick=async()=>{
  }catch(e){status.textContent=e.message;}
 };
 prepareGoogle().catch(()=>{});
+
+async function checkFolder(){
+ try{const r=await fetch("https://www.googleapis.com/drive/v3/files/"+folderId+"?fields=id,capabilities(canAddChildren)",{headers:{Authorization:"Bearer "+driveToken}});return r.ok&&(await r.json()).capabilities?.canAddChildren===true;}catch{return false;}
+}
+const upload=document.querySelector("#upload-media"),fileInput=document.querySelector("#media-file");
+const extensions={"image/png":"png","image/jpeg":"jpg","image/gif":"gif","image/webp":"webp","video/mp4":"mp4","video/webm":"webm"};
+upload.onclick=()=>{if(!driveToken||Date.now()>=driveExpiry-30000){status.textContent="Connect Google Drive first, then add media.";driveButton.click();return;}fileInput.click();};
+fileInput.onchange=async()=>{
+ const files=[...fileInput.files];fileInput.value="";
+ if(!files.length)return;
+ upload.disabled=true;publish.disabled=true;body.readOnly=true;busy=true;
+ try{
+ if(!await checkFolder())throw Error("Connect Google Drive and authorize the Journal folder first.");
+ for(const file of files){
+ const ext=extensions[file.type];if(!ext||file.size>100*1024*1024)throw Error("Use PNG, JPEG, GIF, WebP, MP4 or WebM up to 100 MB.");
+ status.textContent="Uploading "+file.name+"…";
+ const headers={Authorization:"Bearer "+driveToken};
+ const boundary="journal_"+crypto.randomUUID();
+ const metadata=JSON.stringify({name:file.name,parents:[folderId],mimeType:file.type});
+ const payload=new Blob(["--"+boundary+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+metadata+"\r\n--"+boundary+"\r\nContent-Type: "+file.type+"\r\n\r\n",file,"\r\n--"+boundary+"--\r\n"]);
+ const r=await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id",{method:"POST",headers:{...headers,"Content-Type":"multipart/related; boundary="+boundary},body:payload});
+ if(!r.ok)throw Error("Upload failed ("+r.status+")");
+ const {id}=await r.json();
+ const share=await fetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(id)+"/permissions",{method:"POST",headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify({type:"anyone",role:"reader",allowFileDiscovery:false})});
+ if(!share.ok)throw Error("File uploaded but public sharing failed. Check the file in Drive.");
+ const link="/api/file?"+new URLSearchParams({id,inline:"1",name:"journal-media."+ext,ext});
+ body.setRangeText("\n!["+file.name.replace(/[\[\]\r\n]/g," ")+"]("+link+")\n",body.selectionStart,body.selectionEnd,"end");update();
+ }
+ status.textContent="Media inserted into memo";
+ }catch(e){status.textContent=e.message;}finally{busy=false;body.readOnly=false;upload.disabled=false;await refresh();}
+};
