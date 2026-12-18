@@ -2,7 +2,7 @@ import {ensureJournal} from "./journal.js";
 const channels={"sparkskye":"UC7goIyC98-qIrlHfto--zWg","notsparkskye":"UCvg9Rfy8TFKrt2IiZ0JUkZQ","sparkyskye":"UC1VOcxbJ9Ix7LFxdJZJekWw"};
 const sources=["art","design","animations",...Object.keys(channels)];
 // Synchronize on Journal visits, at most once per source per 15 minutes.
-// Do not create historical release announcements before the Journal launch.
+// Backfill dated gallery releases; YouTube retains the launch cutoff.
 const launch=Date.UTC(2026,11,18);
 async function syncSource(db,origin,source){
  const claim=await db.prepare("INSERT INTO journal_sync(source,checked_at) VALUES(?,?) ON CONFLICT(source) DO UPDATE SET checked_at=excluded.checked_at WHERE journal_sync.checked_at < ?").bind(source,Date.now(),Date.now()-900000).run();
@@ -18,7 +18,7 @@ async function syncSource(db,origin,source){
  for(const item of data.items){
  const title=String(item.title||item.name||"").trim();
  const date=Date.parse(youtube?item.publishedAt:item.imageCreatedTime||item.videoCreatedTime||item.packCreatedTime||item.createdTime||item.files?.image?.createdTime||item.files?.gltf?.createdTime||item.files?.glb?.createdTime||item.files?.video?.createdTime||"");
- if(!title||!item.id||!Number.isFinite(date)||date<launch||date>Date.now())continue;
+ if(!title||!item.id||!Number.isFinite(date)||(youtube&&date<launch)||date>Date.now())continue;
  if(youtube&&!["video","short"].includes(item.type))continue;
  const stable=String(youtube?item.id:source+":"+String(item.categoryKey||"")+":"+item.id);
  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(stable));
