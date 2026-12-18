@@ -118,7 +118,7 @@ window.SparkGalleryMotion.init = function initGalleryMotion(options) {
   const stage = document.querySelector('.liquid-subnav .island-stage');
   const grid = document.getElementById('grid');
   // Hive home and Rewind have no grid, but still share page and button motion.
-  if ((!grid && !options.hive) || document.body.dataset.galleryMotionReady) return;
+  if ((!grid && !options.hive && !options.journalHome) || document.body.dataset.galleryMotionReady) return;
   document.body.dataset.galleryMotionReady = '1';
   document.body.classList.add('gallery-motion');
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -305,8 +305,8 @@ window.SparkGalleryMotion.init = function initGalleryMotion(options) {
   // Newly rendered cards and empty/loading messages enter as they arrive.
   // This also works for client-side filtering and late Cloudflare API results.
   const reveal = root => {
-    const nodes = root.matches?.('.card, .empty-state, .grid__loading') ? [root] :
-      [...root.querySelectorAll?.('.card, .empty-state, .grid__loading') || []];
+    const nodes = root.matches?.('.card, .journal-card, .empty-state, .grid__loading') ? [root] :
+      [...root.querySelectorAll?.('.card, .journal-card, .empty-state, .grid__loading') || []];
     nodes.forEach((node, index) => {
       if (node.classList.contains('lp-reveal-card')) return;
       node.style.setProperty('--gallery-index', Math.min(index, 12));
@@ -341,7 +341,7 @@ window.SparkGalleryMotion.init = function initGalleryMotion(options) {
   jumpTop.textContent = '↑ TOP';
   jumpTop.setAttribute('aria-label', 'Jump to gallery navigation');
   jumpTop.title = 'Return to gallery controls';
-  document.body.appendChild(jumpTop);
+  if(!options.journalHome)document.body.appendChild(jumpTop);
   let lastScrollY = window.scrollY;
   let lastDirection = 0;
   let entranceAnimation = null;
@@ -490,7 +490,7 @@ window.SparkGalleryMotion.init = function initGalleryMotion(options) {
   }
 
   if (reduced.matches) return;
-  const selector = 'input.search, .map-preview__resolution, .map-preview__zoom, .map-preview__helper, .lp-theater-enter, .lp-theater-exit, .lp-jump-top, .chip, .btn, .card, .modal__close, .card__reload, .design-variant-arrow, .hive-fullscreen-toggle, .contrib, .topnav__btn, .topnav__dropitem, .topnav__burger, .hero__quicklinks a, .hero__downloads a, .footer a';
+  const selector = 'input.search, .map-preview__resolution, .map-preview__zoom, .map-preview__helper, .lp-theater-enter, .lp-theater-exit, .lp-jump-top, .chip, .btn, .journal-button, .journal-copy, .card, .modal__close, .card__reload, .design-variant-arrow, .hive-fullscreen-toggle, .contrib, .topnav__btn, .topnav__dropitem, .topnav__burger, .hero__quicklinks a, .hero__downloads a, .footer a';
   const springs = new WeakMap();
   const searchRects = new WeakMap();
   const touchPressUntil = new WeakMap();
