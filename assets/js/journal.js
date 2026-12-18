@@ -129,27 +129,32 @@ function releaseCard(p){
  return card;
 }
 function makeCard(p){
-  if(root.dataset.journal==="home"){
-    const a=node("a",undefined,"journal-card journal-home-preview");a.href="/journal/?id="+encodeURIComponent(p.id);a.append(node("h2",p.title));const content=renderMarkdown(p.content);content.querySelectorAll("img,video").forEach(e=>e.remove());content.querySelectorAll("a,button").forEach(e=>e.replaceWith(document.createTextNode(e.textContent)));a.append(content);if(p.type==="memo"){const more=node("span","more…","journal-preview-more");more.hidden=true;a.append(more);const check=()=>{more.hidden=content.scrollHeight<=content.clientHeight+2;};requestAnimationFrame(check);if("ResizeObserver" in window){const observer=new ResizeObserver(()=>{if(!a.isConnected){observer.disconnect();return;}check();});observer.observe(content);}}return a;
-  }
   if(p.type==="gallery"&&url(p.source_url))return releaseCard(p);
-  const article=node("article",undefined,"journal-card");article.dataset.viewKey="journal:"+p.id;
+  const home=root.dataset.journal==="home";
+  const article=node("article",undefined,"journal-card"+(home?" journal-home-preview":""));article.dataset.viewKey="journal:"+p.id;
   const meta=node("div",undefined,"journal-meta");const date=node("time",new Date(p.published_at).toLocaleDateString("en-US",{year:"numeric",month:"long",day:"numeric"}));date.dateTime=new Date(p.published_at).toISOString();
   meta.append(date,node("span",labels[p.type]||p.type,"journal-type"));
   const title=node("h2",p.title);article.append(meta,title);
-  if(p.image_url&&url(p.image_url)){const img=node("img",undefined,"journal-cover");img.src=url(p.image_url);img.alt="";img.loading="lazy";article.append(img);}
-  article.append(renderMarkdown(p.content));
+  if(!home&&p.image_url&&url(p.image_url)){const img=node("img",undefined,"journal-cover");img.src=url(p.image_url);img.alt="";img.loading="lazy";article.append(img);}
+  const content=renderMarkdown(p.content);
+  if(home){const first=content.querySelector("img");const thumb=node("div",undefined,"journal-release-thumb");if(first)thumb.append(first);content.querySelectorAll("img,video").forEach(e=>e.remove());for(const el of [...content.children])if(!el.textContent.trim())el.remove();const row=node("div",undefined,"journal-release-body journal-memo-summary");row.append(content,thumb);article.append(row);const more=node("span","more…","journal-preview-more");article.append(more);const check=()=>{more.hidden=content.scrollHeight<=content.clientHeight+2;};requestAnimationFrame(check);if("ResizeObserver" in window)new ResizeObserver(check).observe(content);}else article.append(content);
   const actions=node("div",undefined,"journal-actions");
   const stats=node("div");actions.append(stats);
   if(p.type!=="memo"&&url(p.source_url)){const a=node("a",p.type==="youtube"?"watch on youtube ↗":p.type==="discord"?"view announcement ↗":"view gallery item ↗");a.href=url(p.source_url);actions.append(a);}
-  const permalink=location.origin+"/journal/post/"+encodeURIComponent(p.id);
+  const permalink=memoLink(p);
   if(p.type==="memo"){
     const copy=node("button","copy link","journal-copy");copy.type="button";
     copy.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(permalink);copy.textContent="copied!";setTimeout(()=>copy.textContent="copy link",1600);}catch{window.prompt("Copy memo link",permalink);}});actions.append(copy);
   }
+  if(p.type==="memo"){article.tabIndex=0;article.classList.add("journal-memo-clickable");article.addEventListener("click",e=>{if(!e.target.closest("a,button,video"))openMemo(p);});article.addEventListener("keydown",e=>{if(e.target===article&&["Enter"," "].includes(e.key)){e.preventDefault();openMemo(p);}});}
   article.append(actions);attachItemStats(stats,"journal:"+p.id,false);return article;
 }
+function memoLink(p){const slug=String(p.title).normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,90)||"memo";return location.origin+"/journal/?preview="+encodeURIComponent(slug+"-"+new Date(p.published_at).toISOString().slice(0,10))+"&id="+encodeURIComponent(p.id);}
+let memoFocus;
+function closeMemo(){const m=document.querySelector("#modal");if(!m)return;m.classList.remove("is-open");m.setAttribute("aria-hidden","true");document.body.style.overflow="";history.replaceState(null,"",location.pathname);memoFocus?.focus();}
+function openMemo(p,update=true){if(root.dataset.journal==="home"){location.href=memoLink(p);return;}const m=document.querySelector("#modal");if(!m)return;memoFocus=document.activeElement;document.querySelector("#modalName").textContent=p.title;document.querySelector("#modalPath").textContent=new Date(p.published_at).toLocaleDateString();document.querySelector("#modalViewer").replaceChildren(renderMarkdown(p.content));const copy=node("button","copy link","btn");copy.onclick=()=>navigator.clipboard.writeText(memoLink(p)).then(()=>copy.textContent="copied!").catch(()=>window.prompt("Copy memo link",memoLink(p)));document.querySelector("#modalActions").replaceChildren(copy);m.classList.add("is-open");m.setAttribute("aria-hidden","false");document.body.style.overflow="hidden";if(update)history.replaceState(null,"",memoLink(p));document.querySelector("#modalClose").focus();}
 if(root){
+ document.querySelector("#modalClose")?.addEventListener("click",closeMemo);document.querySelector("#modalBackdrop")?.addEventListener("click",closeMemo);window.addEventListener("keydown",e=>{if(e.key==="Escape"&&document.querySelector("#modal.is-open"))closeMemo();});
  if(root.dataset.journal==="home")window.SparkGalleryMotion?.init({journalHome:true});
  const feed=root.querySelector("[data-feed]"),more=root.querySelector("[data-more]"),types=new Set();
  let offset=0,revision=0,controller,searchTimer,sort="newest";
@@ -160,7 +165,7 @@ if(root){
   const q=new URLSearchParams({limit:root.dataset.journal==="home"?"3":"12",offset:String(offset),sort});
   for(const t of types)q.append("type",t);
   if(root.dataset.postId)q.set("id",root.dataset.postId);
-  const selected=new URLSearchParams(location.search).get("id");if(root.dataset.journal==="full"&&selected)q.set("id",selected);
+  const selected=new URLSearchParams(location.search).get("id");
   const search=root.querySelector("[data-search]")?.value;if(search)q.set("q",search);
   try{
     const res=await fetch("/api/journal?"+q,{signal:controller.signal});if(!res.ok)throw Error(String(res.status));
@@ -188,4 +193,5 @@ if(root){
  root.addEventListener("load",schedule,true);
  if("ResizeObserver"in window)new ResizeObserver(schedule).observe(feed);
  load();
+ const initial=new URLSearchParams(location.search);if(root.dataset.journal==="full"&&initial.get("id"))fetch("/api/journal?id="+encodeURIComponent(initial.get("id"))).then(r=>r.json()).then(d=>{if(d.posts?.[0]?.type==="memo")openMemo(d.posts[0],false);}).catch(()=>{});
 }
