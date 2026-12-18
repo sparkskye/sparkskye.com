@@ -137,10 +137,10 @@ if(root){
   finally{if(more&&rev===revision)more.disabled=false;}
  }
  for(const b of root.querySelectorAll("[data-type]"))b.addEventListener("click",()=>{
-   const t=b.dataset.type;if(!t)types.clear();else if(types.has(t))types.delete(t);else types.add(t);
+   const t=b.dataset.type;if((!t&&!types.size)||types.has(t))return;types.clear();if(t)types.add(t);
    for(const el of root.querySelectorAll("[data-type]")){const active=el.dataset.type?types.has(el.dataset.type):!types.size;el.setAttribute("aria-pressed",String(active));el.classList.toggle("is-active",active);}load();
  });
- for(const b of root.querySelectorAll("[data-sort-option]"))b.addEventListener("click",()=>{sort=b.dataset.sortOption;for(const el of root.querySelectorAll("[data-sort-option]")){const active=el===b;el.setAttribute("aria-pressed",String(active));el.classList.toggle("is-active",active);}load();});
+ for(const b of root.querySelectorAll("[data-sort-option]"))b.addEventListener("click",()=>{if(sort===b.dataset.sortOption)return;sort=b.dataset.sortOption;for(const el of root.querySelectorAll("[data-sort-option]")){const active=el===b;el.setAttribute("aria-pressed",String(active));el.classList.toggle("is-active",active);}load();});
  root.querySelector("[data-search]")?.addEventListener("input",()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>load(),250);});
  more?.addEventListener("click",()=>load(true));
  for(const event of ["scroll","resize","pageshow"])window.addEventListener(event,schedule,{passive:true});
