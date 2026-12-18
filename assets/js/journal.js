@@ -10,13 +10,20 @@ function galleryLink(href){
   const u=new URL(href);
   return [location.hostname,"sparkskye.com","www.sparkskye.com","testing.sparkskye.com"].includes(u.hostname)&&/^\/(?:art|design|animations|editing|hive-resources)(?:\/|$)/.test(u.pathname);
 }
+const referenceCache=new Map();
+function resolveReference(a,u,preview){
+ const gallery=u.pathname.split("/").filter(Boolean)[0];
+ if(!["art","design","animations"].includes(gallery))return;
+ if(!referenceCache.has(gallery))referenceCache.set(gallery,fetch("/api/"+gallery+"?compact=1").then(r=>{if(!r.ok)throw Error();return r.json();}).then(d=>d.items||[]).catch(()=>{referenceCache.delete(gallery);return [];}));
+ referenceCache.get(gallery).then(items=>{const item=items.find(i=>String(i.id)===preview||String(i.name||i.title||"").normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"")===preview);if(item)a.textContent="↗ "+(item.name||item.title);});
+}
 function link(label,href){
   const safe=url(href);if(!safe)return node("span",label);
   const isGallery=galleryLink(safe);
   let target=safe;
   if(isGallery){const u=new URL(safe);target=u.pathname+u.search+u.hash;}
   const a=node("a",label,isGallery?"journal-reference":"");a.href=target;
-  if(isGallery&&label===href){const u=new URL(safe);a.textContent="↗ "+(u.pathname.split("/").filter(Boolean).at(-1)||"gallery").replace(/-/g," ");}
+  if(isGallery&&label===href){const u=new URL(safe);const preview=u.searchParams.get("preview");a.textContent="↗ "+(preview||u.pathname.split("/").filter(Boolean).at(-1)||"gallery").replace(/-/g," ");if(preview)resolveReference(a,u,preview);}
   return a;
 }
 function inline(parent,text,depth=0){
@@ -140,7 +147,7 @@ if(root){
    const t=b.dataset.type;if((!t&&!types.size)||types.has(t))return;types.clear();if(t)types.add(t);
    for(const el of root.querySelectorAll("[data-type]")){const active=el.dataset.type?types.has(el.dataset.type):!types.size;el.setAttribute("aria-pressed",String(active));el.classList.toggle("is-active",active);}load();
  });
- for(const b of root.querySelectorAll("[data-sort-option]"))b.addEventListener("click",()=>{if(sort===b.dataset.sortOption)return;sort=b.dataset.sortOption;for(const el of root.querySelectorAll("[data-sort-option]")){const active=el===b;el.setAttribute("aria-pressed",String(active));el.classList.toggle("is-active",active);}load();});
+ for(const b of root.querySelectorAll("[data-sort-option]"))b.addEventListener("click",()=>{const base=b.dataset.sortOption,reverse=base==="newest"?"oldest":"za";sort=sort===base?reverse:base;for(const el of root.querySelectorAll("[data-sort-option]")){const active=el===b;el.textContent=el.dataset.sortOption==="newest"?(sort==="oldest"?"oldest":"newest"):(sort==="za"?"z-a":"a-z");el.setAttribute("aria-pressed",String(active));el.classList.toggle("is-active",active);}load();});
  root.querySelector("[data-search]")?.addEventListener("input",()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>load(),250);});
  more?.addEventListener("click",()=>load(true));
  for(const event of ["scroll","resize","pageshow"])window.addEventListener(event,schedule,{passive:true});
