@@ -1,8 +1,11 @@
+import {syncJournal} from "../_lib/journal-sync.js";
 import {TYPES, ID, PUBLIC_COLUMNS, publicWhere, queryJournal, json} from "../_lib/journal.js";
-export async function onRequest({request,env}) {
+export async function onRequest({request,env,waitUntil}) {
   if(request.method!=="GET") return json({error:"Method not allowed"},405);
   if(!env.JOURNAL_DB) return json({error:"Journal unavailable"},503);
+  const origin=new URL(request.url).origin;
   const q=new URL(request.url).searchParams;
+  if(origin==="https://testing.sparkskye.com"&&!q.has("id"))waitUntil(syncJournal(env.JOURNAL_DB,origin).catch(e=>console.warn("Journal sync",e.message)));
   const id=q.get("id"), types=[...new Set(q.getAll("type"))];
   if((id&&!ID.test(id))||types.some(t=>!TYPES.includes(t))) return json({error:"Invalid filter"},400);
   const limit=Math.min(30,Math.max(1,Number.parseInt(q.get("limit")||"12",10)||12));
