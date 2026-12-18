@@ -1,1 +1,1 @@
-Refresh portfolio previews for newly uploaded artwork; scheduled refresh prepared.
+Refresh missing rendered previews after eligibility fix, 2026-12-18.
