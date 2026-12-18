@@ -103,6 +103,9 @@ function checkViews(){
 }
 function schedule(){if(!frame)frame=requestAnimationFrame(checkViews);}
 function makeCard(p){
+  if(root.dataset.journal==="home"){
+    const a=node("a",undefined,"journal-card journal-home-preview");a.href="/journal/?id="+encodeURIComponent(p.id);a.append(node("h2",p.title));const content=renderMarkdown(p.content);content.querySelectorAll("img,video").forEach(e=>e.remove());content.querySelectorAll("a,button").forEach(e=>e.replaceWith(document.createTextNode(e.textContent)));a.append(content);return a;
+  }
   const article=node("article",undefined,"journal-card");article.dataset.viewKey="journal:"+p.id;
   const meta=node("div",undefined,"journal-meta");const date=node("time",new Date(p.published_at).toLocaleDateString("en-US",{year:"numeric",month:"long",day:"numeric"}));date.dateTime=new Date(p.published_at).toISOString();
   meta.append(date,node("span",labels[p.type]||p.type,"journal-type"));
@@ -120,6 +123,7 @@ function makeCard(p){
   article.append(actions);attachItemStats(stats,"journal:"+p.id,false);return article;
 }
 if(root){
+ if(root.dataset.journal==="home")window.SparkGalleryMotion?.init({journalHome:true});
  const feed=root.querySelector("[data-feed]"),more=root.querySelector("[data-more]"),types=new Set();
  let offset=0,revision=0,controller,searchTimer,sort="newest";
  async function load(append=false){
@@ -129,6 +133,7 @@ if(root){
   const q=new URLSearchParams({limit:root.dataset.journal==="home"?"3":"12",offset:String(offset),sort});
   for(const t of types)q.append("type",t);
   if(root.dataset.postId)q.set("id",root.dataset.postId);
+  const selected=new URLSearchParams(location.search).get("id");if(root.dataset.journal==="full"&&selected)q.set("id",selected);
   const search=root.querySelector("[data-search]")?.value;if(search)q.set("q",search);
   try{
     const res=await fetch("/api/journal?"+q,{signal:controller.signal});if(!res.ok)throw Error(String(res.status));
@@ -144,6 +149,7 @@ if(root){
   finally{if(more&&rev===revision)more.disabled=false;}
  }
  for(const b of root.querySelectorAll("[data-type]"))b.addEventListener("click",()=>{
+   if(new URLSearchParams(location.search).has("id")){history.replaceState(null,"",location.pathname);if(!b.dataset.type&&!types.size){load();return;}}
    const t=b.dataset.type;if((!t&&!types.size)||types.has(t))return;types.clear();if(t)types.add(t);
    for(const el of root.querySelectorAll("[data-type]")){const active=el.dataset.type?types.has(el.dataset.type):!types.size;el.setAttribute("aria-pressed",String(active));el.classList.toggle("is-active",active);}load();
  });
