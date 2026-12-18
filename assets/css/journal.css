@@ -73,3 +73,8 @@ body.journal-page{--accent:#00aaff;--accent2:#0bb7ff;--ui-border-accent:2px soli
 body.journal-page .chip.is-active{background:#00aaff!important;border-color:#00aaff!important;}
 .journal-shell > .journal-card + .journal-card{margin-top:22px;}
 #memo-list{display:grid;gap:12px;}#memo-list>div{display:flex;gap:10px;flex-wrap:wrap;align-items:center;}
+
+.journal-full-page #island-links{display:flex;justify-content:center;align-items:center;}
+.journal-editor .journal-actions{justify-content:center;gap:12px;margin-top:8px;}
+.journal-editor #draft-status{display:block;text-align:left;color:var(--muted);font-size:11px;}
+#memo-list>div{justify-content:center;}
