@@ -1,3 +1,4 @@
+import {ingestJournalItems} from "../_lib/journal-sync.js";
 const ART_ROOT_FOLDER_ID = "1g4qjb4Z3POnoqT4Kf4Twq8ya2z3CZBIa";
 const TEXTURE_PACK_PLAYLIST_ID = "PLR9C_il07LK1xfpblj5aqs4dJ2shxGGko";
 
@@ -84,6 +85,7 @@ export async function onRequest(context) {
     for(const group of results){groups.push(group);allItems.push(...group.items);}
   }
 
+  if(requestUrl.hostname==="testing.sparkskye.com" && context.env.JOURNAL_DB && allItems.length){context.waitUntil(ingestJournalItems(context.env.JOURNAL_DB,"art",allItems).catch(e=>console.warn("Journal gallery ingestion",e.message)));}
   if (selected === "all") groups.unshift({ key: "all", label: "ALL ART", items: allItems });
 
   return jsonResponse_({
