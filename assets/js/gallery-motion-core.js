@@ -462,7 +462,8 @@ window.SparkGalleryMotion.init = function initGalleryMotion(options) {
   const search = document.getElementById('searchInput');
   const countLabel = document.getElementById('countLabel');
   if (search && countLabel) {
-    const noun = document.body.classList.contains('maps-page') ? 'maps' :
+    const noun = document.body.classList.contains('journal-page') ? 'journal entries' :
+      document.body.classList.contains('maps-page') ? 'maps' :
       document.body.classList.contains('models-page') ? 'models' :
       document.body.classList.contains('animation-page') ? 'animations' :
       document.body.classList.contains('editing-page') ? 'videos' :
