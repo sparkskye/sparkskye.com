@@ -212,11 +212,11 @@ function renderSortChips() {
   clearNode(els.sortChips);
   for (const sort of SORTS) {
     els.sortChips.appendChild(makeChip({
-      label: sort.label,
-      active: state.sort === sort.key,
+      label: state.sort === "oldest" && sort.key === "date" ? "OLDEST" : state.sort === "za" && sort.key === "az" ? "Z-A" : sort.label,
+      active: state.sort === sort.key || (sort.key === "date" && state.sort === "oldest") || (sort.key === "az" && state.sort === "za"),
       onClick: () => {
-        if (state.sort === sort.key) return;
-        state.sort = sort.key;
+        if (state.sort === sort.key && !["date","az"].includes(sort.key)) return;
+        state.sort = state.sort === sort.key ? (sort.key === "date" ? "oldest" : "za") : sort.key;
         setUrlParam("sort", state.sort);
         renderSortChips();
         applyFiltersAndRenderGrid();
@@ -225,6 +225,7 @@ function renderSortChips() {
   }
 }
 function sortItems(items) {
+  if (state.sort === "oldest" || state.sort === "za") { const previous=state.sort; state.sort=previous==="oldest"?"date":"az"; try{return sortItems(items).reverse();}finally{state.sort=previous;} }
   const out = [...items];
   if (state.sort === "az") return out.sort((a, b) => (a.name || "").localeCompare(b.name || ""));
   return out.sort((a, b) => dateValue(createdTime(b)) - dateValue(createdTime(a)) || (a.name || "").localeCompare(b.name || ""));
