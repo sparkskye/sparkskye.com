@@ -36,3 +36,29 @@ function reset(){editing=null;title.value=body.value="";publish.textContent="pub
 document.querySelector("#new-memo").onclick=()=>{if(!(title.value||body.value)||confirm("Clear the current editor?"))reset();};
 publish.onclick=async()=>{if(busy||!title.value.trim()||!body.value.trim())return;busy=true;publish.disabled=true;try{await api("POST",{id:editing,title:title.value,content:body.value});reset();await refresh();status.textContent="memo saved";}catch(e){status.textContent=e.message;}finally{busy=false;await refresh();}};
 refresh();
+
+const driveButton=document.createElement("button");
+driveButton.className="journal-button";driveButton.type="button";driveButton.textContent="Connect Google Drive";
+document.querySelector("#copy-draft").before(driveButton);
+const folderId="10M5HiiRuJSgkLsRPX-XvkounCcC4cy9D";
+function loadScript(src){return new Promise((resolve,reject)=>{const s=document.createElement("script");s.src=src;s.onload=resolve;s.onerror=()=>reject(Error("Google script failed to load"));document.head.append(s);});}
+let googleReady;
+function prepareGoogle(){return googleReady??=(async()=>{await Promise.all([loadScript("https://accounts.google.com/gsi/client"),loadScript("https://apis.google.com/js/api.js")]);await new Promise((resolve,reject)=>gapi.load("picker",{callback:resolve,onerror:reject,timeout:15000,ontimeout:reject}));})().catch(e=>{googleReady=null;throw e;});}
+let driveToken="",driveExpiry=0;
+driveButton.onclick=async()=>{
+ try{
+ await prepareGoogle();
+ const client=google.accounts.oauth2.initTokenClient({client_id:"1069489728856-epn0qnpo44b2polr6j3sciud364kkv27.apps.googleusercontent.com",scope:"https://www.googleapis.com/auth/drive.file",callback:async response=>{
+ if(response.error){status.textContent=response.error;return;}
+ driveToken=response.access_token;driveExpiry=Date.now()+Number(response.expires_in)*1000;
+ const view=new google.picker.DocsView(google.picker.ViewId.FOLDERS).setIncludeFolders(true).setSelectFolderEnabled(true);
+ new google.picker.PickerBuilder().addView(view).setOAuthToken(driveToken).setDeveloperKey("AIzaSyA4GTD-6cdOWMJ_KiCx6d8mr3ALa2HNC70").setAppId("1069489728856").setOrigin(location.origin).setCallback(async data=>{
+ if(data.action!==google.picker.Action.PICKED)return;
+ if(data.docs[0].id!==folderId){status.textContent="Select the existing Journal folder.";return;}
+ try{const r=await fetch("https://www.googleapis.com/drive/v3/files/"+folderId+"?fields=id,mimeType,capabilities(canAddChildren)",{headers:{Authorization:"Bearer "+driveToken}});if(!r.ok)throw Error("Folder access failed ("+r.status+")");const folder=await r.json();if(!folder.capabilities?.canAddChildren)throw Error("Folder is not writable");driveButton.textContent="Google Drive connected";status.textContent="Journal folder authorized";}catch(e){status.textContent=e.message;}
+ }).build().setVisible(true);
+ },error_callback:e=>{status.textContent=e.message||e.type||"Google authorization failed";}});
+ client.requestAccessToken({prompt:""});
+ }catch(e){status.textContent=e.message;}
+};
+prepareGoogle().catch(()=>{});
