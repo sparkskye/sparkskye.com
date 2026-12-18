@@ -83,3 +83,13 @@ body.journal-page .chip.is-active{background:#00aaff!important;border-color:#00a
 .journal-home-preview h2{margin:0 0 10px;}
 .journal-home-preview .journal-content{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;max-height:4.65em;}
 .journal-home-preview:hover{border-color:var(--accent);}
+
+.journal-release{display:block;text-decoration:none;color:var(--text);cursor:pointer;}
+.journal-release:hover,.journal-release:focus-visible{border-color:var(--accent);}
+.journal-release-body{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:12px;}
+.journal-release-body h2{margin:0;flex:1;min-width:0;}
+.journal-release-thumb{width:clamp(80px,24%,150px);aspect-ratio:4/3;flex:none;display:grid;place-items:center;}
+.journal-release-thumb img{width:100%;height:100%;object-fit:contain;border-radius:8px;}
+.journal-release-thumb:empty{display:none;}
+.journal-preview-more{display:block;color:var(--muted);font:13px/1.5 system-ui,sans-serif;margin-top:5px;}
+.journal-preview-more[hidden]{display:none;}
