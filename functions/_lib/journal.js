@@ -30,7 +30,7 @@ export function escapeHtml(value) {
 export async function publishedFeed(request,params) {
   const host=new URL(request.url).hostname;
   if(!["sparkskye.com","www.sparkskye.com"].includes(host)) return null;
-  const target=new URL("https://testing.sparkskye.com/api/journal");
+  const target=new URL("https://testing.sparkskye-com.pages.dev/api/journal");
   for(const [key,value] of params) {
     if(["type","sort","limit","offset","q","id"].includes(key))target.searchParams.append(key,value);
   }
