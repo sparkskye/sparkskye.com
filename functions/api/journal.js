@@ -7,13 +7,15 @@ export async function onRequest({request,env,waitUntil}) {
   const q=new URL(request.url).searchParams;
   const id=q.get("id"), types=[...new Set(q.getAll("type"))];
   if((id&&!ID.test(id))||types.some(t=>!TYPES.includes(t))) return json({error:"Invalid filter"},400);
+  // Include historical uploads before applying search, ordering and pagination.
+  if(types.includes("gallery") && !types.includes("youtube")) types.push("youtube");
   let uploads;
   if(!id && ["https://testing.sparkskye.com","https://sparkskye.com","https://www.sparkskye.com"].includes(origin)) {
     if(!types.length || types.includes("gallery"))
       waitUntil(syncJournal(env.JOURNAL_DB,origin).catch(e=>console.warn("Journal sync",e.message)));
     if(!types.length || types.includes("youtube")) {
       const sync=syncYouTube(env.JOURNAL_DB,env).catch(e=>{console.warn("Journal uploads",e.message);return "error";});
-      if(types.includes("youtube")) uploads=await sync;
+      if(types.includes("youtube") && !types.includes("gallery")) uploads=await sync;
       else waitUntil(sync);
     }
   }

@@ -1,6 +1,6 @@
 import {smallThumbnail,previewManifest,renderedPreviewUrl,setCardImage} from "./card-thumbnails.js";
 import {attachItemStats,recordItemView} from "./item-stats.js";
-const labels={memo:"memo",discord:"discord announcement",gallery:"gallery release",youtube:"youtube upload"};
+const labels={memo:"memo",discord:"discord announcement",gallery:"gallery release",youtube:"editing release"};
 const root=document.querySelector("[data-journal]");
 const node=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
 function url(value){
@@ -109,13 +109,25 @@ function checkViews(){
 }
 function schedule(){if(!frame)frame=requestAnimationFrame(checkViews);}
 function releaseCard(p){
- const target=new URL(p.source_url,location.origin),gallery=target.pathname.split("/").filter(Boolean)[0];
+ const target=new URL(p.source_url,location.origin);
+ const gallery=p.type==="youtube"?"editing":target.pathname.split("/").filter(Boolean)[0];
  const names={art:"art",design:"design",animations:"animation",editing:"editing"};
  const colors={art:"#fbbc42",design:"#894bdd",animations:"#598ffe",editing:"#f0593a"};
  const card=node("a",undefined,"journal-card journal-release");card.href=target.pathname+target.search;
  const meta=node("div",undefined,"journal-meta"),label=node("span",(names[gallery]||"gallery")+" release","journal-type");label.style.color=colors[gallery]||"#00aaff";
  meta.append(node("time",new Date(p.published_at).toLocaleDateString("en-US",{year:"numeric",month:"long",day:"numeric"})),label);
  const body=node("div",undefined,"journal-release-body"),thumb=node("div",undefined,"journal-release-thumb");body.append(node("h2",p.title),thumb);card.append(meta,body);
+ if(p.type==="youtube"){
+   const id=target.searchParams.get("v");
+   const channel=p.content.match(/^new upload on (sparkskye|notsparkskye|sparkyskye)$/)?.[1];
+   card.href=id && channel ? "/editing/?"+new URLSearchParams({channel,preview:id}) : target.href;
+   const img=node("img");img.alt="";img.loading="lazy";
+   img.style.aspectRatio="16 / 9";img.style.width="100%";img.style.objectFit="cover";
+   img.addEventListener("error",()=>{if(url(p.image_url))img.src=url(p.image_url);else img.remove();},{once:true});
+   img.src="https://i.ytimg.com/vi/"+encodeURIComponent(id)+"/mqdefault.jpg";
+   thumb.append(img);
+   return card;
+ }
  const key=target.searchParams.get("preview");
  if(!referenceCache.has(gallery))referenceCache.set(gallery,fetch("/api/"+gallery+"?compact=1").then(r=>{if(!r.ok)throw Error();return r.json();}).then(d=>d.items||[]).catch(()=>{referenceCache.delete(gallery);return [];}));
  referenceCache.get(gallery).then(async items=>{
@@ -134,7 +146,7 @@ function releaseCard(p){
  return card;
 }
 function makeCard(p){
-  if(p.type==="gallery"&&url(p.source_url))return releaseCard(p);
+  if((p.type==="gallery"||p.type==="youtube")&&url(p.source_url))return releaseCard(p);
   const home=root.dataset.journal==="home";
   const article=node("article",undefined,"journal-card"+(home?" journal-home-preview":""));article.dataset.viewKey="journal:"+p.id;
   const meta=node("div",undefined,"journal-meta");const date=node("time",new Date(p.published_at).toLocaleDateString("en-US",{year:"numeric",month:"long",day:"numeric"}));date.dateTime=new Date(p.published_at).toISOString();

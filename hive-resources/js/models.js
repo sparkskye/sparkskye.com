@@ -10,6 +10,7 @@ import {
   qs,
   debounce,
   setUrlParam,
+  updateUrlParams,
   getUrlParam,
   copyToClipboard,
   titleCase,
@@ -168,7 +169,8 @@ function renderGameChips() {
     ? state.games
     : [{ key: state.game || "bedwars", label: normalizeGameLabel(state.game || "bedwars") }];
 
-  const sorted = [...games].sort((a, b) => a.label.localeCompare(b.label));
+  const sorted = games.filter(g=>g.key!=="all").sort((a,b)=>a.label.localeCompare(b.label));
+  sorted.unshift({key:"all",label:"ALL GAMEMODES"});
 
   for (const g of sorted) {
     const active = g.key === state.game;
@@ -178,7 +180,8 @@ function renderGameChips() {
       onClick: async () => {
         if (state.game === g.key) return;
         state.game = g.key;
-        setUrlParam("game", state.game);
+        if (g.key === "all") state.folder = "all";
+        updateUrlParams({game:state.game,folder:state.folder});
         renderGameChips();
         loadDataAndRender();
       },
@@ -306,7 +309,7 @@ function applyFiltersAndRenderGrid() {
         : it.folderKey === folder || slugify(it.folderLabel) === folder || (it.folderLabel || "").toLowerCase() === folder;
 
     if (!okFolder) return false;
-    if (!q) return true;
+    if (!q || (state.game==="all" && normalizeGameLabel(it.gameKey).toLowerCase().includes(q))) return true;
 
     return (it.name || "").toLowerCase().includes(q) || (it.folderLabel || "").toLowerCase().includes(q);
   });
@@ -459,7 +462,7 @@ function renderGrid(items) {
       kind: "model-gltf",
       item: itemStatsKey("models",it),
       asset: it.name,
-      game: state.game,
+      game: it.gameKey || state.game,
       path: it.relPath || it.folderLabel || "",
     });
     const view = fileViewUrl(it.modelId);
@@ -505,7 +508,7 @@ function renderGrid(items) {
 
     const path = document.createElement("div");
     path.className = "card__path";
-    path.textContent = buildPathText(state.game, it.relPath || it.folderLabel || "");
+    path.textContent = buildPathText(it.gameKey || state.game, it.relPath || it.folderLabel || "");
 
     meta.appendChild(nameRow);
     meta.appendChild(path);
@@ -555,7 +558,7 @@ function getPreviewlessHref() {
 
 function buildPreviewLink(it) {
   const url = new URL(`${window.location.origin}/hive-resources/models/`);
-  url.searchParams.set("game", state.game);
+  url.searchParams.set("game", it.gameKey || state.game);
   const folder = it.folderKey && it.folderKey !== "root" ? it.folderKey : "all";
   if (folder && folder !== "all") url.searchParams.set("folder", folder);
   url.searchParams.set("preview", galleryItemKey_(it,it.modelId));
@@ -592,7 +595,7 @@ async function openModal(it, opts = {}) {
     kind: "model-gltf",
     item: itemStatsKey("models",it),
     asset: it.name,
-    game: state.game,
+    game: it.gameKey || state.game,
     path: it.relPath || it.folderLabel || "",
   });
   const view = fileViewUrl(it.modelId);
@@ -600,7 +603,7 @@ async function openModal(it, opts = {}) {
   els.modalName.textContent = it.name;
   attachItemStats(els.modalName.parentElement,itemStatsKey("models",it));
   void recordItemView(itemStatsKey("models",it));
-  els.modalPath.textContent = buildPathText(state.game, it.relPath || it.folderLabel || "");
+  els.modalPath.textContent = buildPathText(it.gameKey || state.game, it.relPath || it.folderLabel || "");
   els.modalDownload.href = dl;
   els.modalDownload.download = filename;
   els.modalDownload.onclick = async (ev) => {
@@ -689,25 +692,9 @@ els.search.addEventListener("input", debounce(() => {
   applyFiltersAndRenderGrid();
 }, 120));
 
-let modelLoadSeq=0;
-async function loadDataAndRender() {
-  const mySeq=++modelLoadSeq;
-  const requestedGame=state.game;
-  showGridLoading(true);
+function modelGroups(json) {
+    const groups = (json.groups || []).map(g=>({...g}));
 
-  try {
-    const json = await fetchModels(requestedGame);
-    if(mySeq!==modelLoadSeq)return;
-    state.data = json;
-
-    if (json?.game?.key) state.game = json.game.key;
-
-    await loadGameListIfNeeded();
-    if(mySeq!==modelLoadSeq)return;
-    renderGameChips();
-
-    const groups = json.groups || [];
-    state.groups = groups;
 
     const rootItems = json.rootItems || json.items || json.models || [];
     if (Array.isArray(rootItems) && rootItems.length) {
@@ -718,6 +705,81 @@ async function loadDataAndRender() {
       }
       allGroup.items = (allGroup.items || []).concat(rootItems);
     }
+    return groups;
+}
+
+async function collectGamemodes(seq) {
+  const games = state.games.filter(g=>g.key && g.key!=="all");
+  const batches = [];
+  const failed = [];
+  let next = 0;
+  async function worker() {
+    while (next < games.length && seq === modelLoadSeq) {
+      const index = next++;
+      const game = games[index];
+      try {
+        const data = await fetchModels(game.key);
+        if (data.error) throw Error("Unavailable");
+        batches[index] = flattenItemsFromGroups(modelGroups(data))
+          .map(item=>({...item,gameKey:game.key}));
+      } catch { failed.push(game.label); }
+    }
+  }
+  await Promise.all(Array.from({length:Math.min(4,games.length)},worker));
+  if (seq !== modelLoadSeq) return;
+  const seen = new Set(), folders = new Map();
+  state.items = batches.flat().filter(item=>{
+    if (!item.modelId || seen.has(item.modelId)) return false;
+    seen.add(item.modelId);
+    if (item.folderKey && !["all","root"].includes(item.folderKey))
+      folders.set(item.folderKey,{key:item.folderKey,label:item.folderLabel || item.folderKey});
+    return true;
+  });
+  state.groups = [...folders.values()].sort((a,b)=>a.label.localeCompare(b.label));
+  state.data = {game:{key:"all"},groups:state.groups};
+  if (!folders.has(state.folder) && state.folder!=="all") {
+    state.folder="all";
+    setUrlParam("folder","all",{replace:true});
+  }
+  renderFolderChips(state.groups);
+  if (failed.length) {
+    const notice=document.createElement("p");
+    notice.id="model-load-warning";
+    notice.setAttribute("role","status");
+    notice.textContent="Could not load "+failed.join(", ")+". Refresh to retry.";
+    els.grid.before(notice);
+  }
+  await applyFiltersAndRenderGrid();
+  if (seq===modelLoadSeq) maybeOpenPreviewFromUrl();
+}
+
+let modelLoadSeq=0;
+async function loadDataAndRender() {
+  const mySeq=++modelLoadSeq;
+  const requestedGame=state.game;
+  showGridLoading(true);
+
+  try {
+    document.getElementById("model-load-warning")?.remove();
+    if (requestedGame === "all") {
+      if (!state.games.length) await loadGameListIfNeeded();
+      if (mySeq!==modelLoadSeq) return;
+      renderGameChips();
+      await collectGamemodes(mySeq);
+      return;
+    }
+    const json = await fetchModels(requestedGame);
+    if(mySeq!==modelLoadSeq)return;
+    state.data = json;
+
+    if (json?.game?.key) state.game = json.game.key;
+
+    await loadGameListIfNeeded();
+    if(mySeq!==modelLoadSeq)return;
+    renderGameChips();
+
+    const groups = modelGroups(json);
+    state.groups = groups;
     groups.sort((a, b) => (a.key === "all" ? -1 : b.key === "all" ? 1 : (a.label || "").localeCompare(b.label || "")));
 
     const folderKeys = new Set(groups.map((g) => folderKeyFromGroup(g)).concat(["all"]));

@@ -46,9 +46,9 @@ const TYPES = [
 ];
 
 const SORTS = [
-  { key: "date", label: "NEWEST" },
-  { key: "views", label: "MOST VIEWED" },
-  { key: "az", label: "A-Z" },
+  { key: "date", reverse: "oldest", reverseLabel: "OLDEST", label: "NEWEST" },
+  { key: "views", reverse: "least-viewed", reverseLabel: "LEAST VIEWED", label: "MOST VIEWED" },
+  { key: "az", reverse: "za", reverseLabel: "Z-A", label: "A-Z" },
 ];
 
 const state = {
@@ -151,11 +151,10 @@ function renderSortChips() {
   clearNode(els.sortChips);
   for (const sort of SORTS) {
     els.sortChips.appendChild(makeChip({
-      label: state.sort === "oldest" && sort.key === "date" ? "OLDEST" : state.sort === "za" && sort.key === "az" ? "Z-A" : sort.label,
-      active: state.sort === sort.key || (sort.key === "date" && state.sort === "oldest") || (sort.key === "az" && state.sort === "za"),
+      label: state.sort === sort.reverse ? sort.reverseLabel : sort.label,
+      active: state.sort === sort.key || state.sort === sort.reverse,
       onClick: () => {
-        if (state.sort === sort.key && !["date","az"].includes(sort.key)) return;
-        state.sort = state.sort === sort.key ? (sort.key === "date" ? "oldest" : "za") : sort.key;
+        state.sort = state.sort === sort.key ? sort.reverse : sort.key;
         setUrlParam("sort", state.sort);
         renderSortChips();
         applyFiltersAndRenderGrid();
@@ -165,11 +164,15 @@ function renderSortChips() {
 }
 
 function sortItems(items) {
-  if (state.sort === "oldest" || state.sort === "za") { const previous=state.sort; state.sort=previous==="oldest"?"date":"az"; try{return sortItems(items).reverse();}finally{state.sort=previous;} }
   const arr = [...items];
-  if (state.sort === "views") return arr.sort((a, b) => (Number(b.viewCount) || 0) - (Number(a.viewCount) || 0) || dateValue(b.publishedAt) - dateValue(a.publishedAt));
-  if (state.sort === "az") return arr.sort((a, b) => (a.title || "").localeCompare(b.title || ""));
-  return arr.sort((a, b) => dateValue(b.publishedAt) - dateValue(a.publishedAt));
+  const newest = (a,b) => dateValue(b.publishedAt) - dateValue(a.publishedAt);
+  if (state.sort === "views" || state.sort === "least-viewed") {
+    const direction = state.sort === "views" ? 1 : -1;
+    return arr.sort((a,b) => direction * ((Number(b.viewCount)||0)-(Number(a.viewCount)||0)) || newest(a,b));
+  }
+  if (state.sort === "az" || state.sort === "za")
+    return arr.sort((a,b) => (state.sort === "az" ? 1 : -1)*(a.title || "").localeCompare(b.title || ""));
+  return arr.sort((a,b) => state.sort === "oldest" ? newest(b,a) : newest(a,b));
 }
 
 function applyFiltersAndRenderGrid() {
@@ -416,7 +419,15 @@ function maybeOpenPreviewFromUrl() {
   const previewId = String(getUrlParam("preview", "") || "").trim();
   if (!previewId) return;
   const match = state.items.find((it) => galleryItemMatches_(it,it.id,previewId));
-  if (match) openModal(match, { skipUrlUpdate: true });
+  if (!match) return;
+  const type = TYPES.find(t=>t.matches.includes(itemType(match)));
+  if (type && type.key !== state.type) {
+    state.type = type.key;
+    setUrlParam("type",state.type,{replace:true});
+    renderTypeChips();
+    applyFiltersAndRenderGrid();
+  }
+  openModal(match, { skipUrlUpdate: true });
 }
 
 function startDotLoader(el, baseText = "LOADING") {
