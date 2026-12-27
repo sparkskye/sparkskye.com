@@ -11,7 +11,10 @@ export async function onRequest({request,env,waitUntil}) {
     try {
       const data=await publishedFeed(request,q);
       if(data)return json(data,id&&!data.posts.length?404:200);
-    } catch {}
+    } catch(e) {
+      console.warn("Published journal read failed",e.message);
+      return json({error:"Journal unavailable"},e instanceof SyntaxError?502:e.message.startsWith("upstream ")?502:504);
+    }
     return json({error:"Journal unavailable"},503);
   }
   // Include historical uploads before applying search, ordering and pagination.
@@ -40,5 +43,5 @@ export async function onRequest({request,env,waitUntil}) {
     const posts=rows.results||[];
     if(id&&!posts.length)return json({error:"Post not found"},404);
     return json({uploads,posts:posts.slice(0,limit),more:posts.length>limit});
-  }catch(e){console.warn("Journal read failed",e?.message);return json({error:"Journal unavailable"},503);}
+  }catch(e){console.warn("Journal read failed",e?.message);return json({error:"Journal unavailable"},500);}
 }

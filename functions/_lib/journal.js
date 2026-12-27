@@ -36,7 +36,7 @@ export async function publishedFeed(request,params) {
   }
   const res=await fetch(target,{redirect:"error",headers:{Accept:"application/json"}});
   if(res.status===404)return {posts:[],more:false};
-  if(!res.ok)throw Error("Journal feed unavailable");
+  if(!res.ok)throw Error("upstream "+res.status);
   const data=await res.json();
   if(!Array.isArray(data.posts))throw Error("Invalid journal feed");
   return data;
