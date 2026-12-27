@@ -34,7 +34,15 @@ export async function publishedFeed(request,params) {
   for(const [key,value] of params) {
     if(["type","sort","limit","offset","q","id"].includes(key))target.searchParams.append(key,value);
   }
-  const res=await fetch(target.href,{redirect:"manual",headers:{Accept:"application/json"}});
+  // The custom domain also triggers scheduled-on-read gallery and upload refreshes.
+  const read=url=>fetch(url.href,{redirect:"manual",headers:{Accept:"application/json"}});
+  const primary=new URL(target.href);
+  primary.hostname="testing.sparkskye.com";
+  let res=await read(primary).catch(()=>null);
+  if(!res || (!res.ok && res.status!==404)) {
+    await res?.body?.cancel();
+    res=await read(target);
+  }
   if(res.status===404)return {posts:[],more:false};
   if(!res.ok)throw Error("upstream "+res.status);
   const data=await res.json();
