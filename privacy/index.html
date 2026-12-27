@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>privacy policy • sparkskye</title>
+<meta name="description" content="privacy policy for sparkskye.com.">
+<link rel="icon" href="/public/img/favicon.png">
+<link rel="stylesheet" href="/assets/css/site.css">
+<style>
+body{height:auto;min-height:100svh}
+.policy{width:min(740px,100%);margin:auto;padding:clamp(20px,5vw,48px) 20px 70px;font:15px/1.75 system-ui,sans-serif;letter-spacing:0}
+.policy-nav{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font:12px/1.6 MCFive,Minecraftia,monospace;color:var(--muted);margin-bottom:42px}
+.policy h1{font:clamp(26px,6vw,42px)/1.3 MCTen,MCFive,monospace;margin:0 0 12px}
+.policy h2{font:17px/1.5 MCFive,Minecraftia,monospace;margin:30px 0 10px}
+.policy p,.policy ul{margin:0 0 14px}
+.policy .updated{color:var(--muted);font-size:13px}
+.policy article{background:var(--panel);border:2px solid var(--stroke);border-radius:var(--radius);padding:clamp(18px,4vw,32px)}
+.policy article a{color:var(--accent);text-decoration:underline;overflow-wrap:anywhere}
+.policy-nav a:hover{color:var(--accent)}
+.policy a:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+</style>
+</head>
+<body>
+<main class="policy">
+<nav class="policy-nav" aria-label="Site navigation"><a href="/">← home</a><a href="/terms/">terms of service →</a></nav>
+<article>
+<h1>privacy policy</h1>
+<p class="updated">Last updated: December 27, 2026</p>
+<p>sparkskye.com is a creative portfolio and resource website operated by sparkskye. This policy explains how information is handled on sparkskye.com and its testing website, including the internal preview generator.</p>
+<h2>Website visitors</h2>
+<p>You can browse the public galleries and journal without signing in to a sparkskye account. The site records aggregate counts of item views and downloads. The counter stores an item identifier, totals and an update time, rather than a visitor profile. Session storage in your browser helps prevent duplicate view counts. Web requests may contain technical information such as your IP address, browser details and requested URL. Cloudflare processes requests to deliver, protect and troubleshoot the website.</p>
+<h2>Google Drive and preview generation</h2>
+<p>The preview generator is an internal tool for the site operator, not a sign-in service for website visitors. It uses Google Drive API access authorized by the operator to list, create and update generated preview images, GIFs and a preview index in its designated Drive folder. It requests the per-file <code>drive.file</code> permission. Gallery files and metadata intended for display are also retrieved from Google Drive. Generated previews and their index are made publicly available for gallery cards and shared links. Visitors do not need to grant access to their own Google Drive.</p>
+<p>The generator stores its authorization credentials in a GitHub Actions secret and runs in GitHub Actions. It uses authorized Google data for preview generation and delivery, not for advertising or sale. The operator can revoke access in <a href="https://myaccount.google.com/connections">Google Account connections</a> and request removal of generated files.</p>
+<h2>YouTube and external services</h2>
+<p>The website uses YouTube API Services to retrieve public video information, thumbnails and statistics. It may display embedded YouTube videos, which can send technical information to Google and use cookies or similar storage under Google's policies. The website also links to Discord, X and Stripe. If you use those services, their own privacy policies apply. Donations are handled by Stripe; the website does not collect payment card details directly.</p>
+<ul><li><a href="https://policies.google.com/privacy">Google Privacy Policy</a></li><li><a href="https://www.cloudflare.com/privacypolicy/">Cloudflare Privacy Policy</a></li><li><a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub Privacy Statement</a></li><li><a href="https://stripe.com/privacy">Stripe Privacy Policy</a></li></ul>
+<h2>Administration and retention</h2>
+<p>Private journal administration uses Cloudflare Access to authenticate the site operator. Generated files and aggregate item counts are retained while useful for site operation. Browser session data is controlled by your browser. Infrastructure providers may retain operational logs under their own policies and configurations. If you contact sparkskye, the information you share may be used to respond to your message.</p>
+<h2>Questions and requests</h2>
+<p>To ask about information handled by the site, request access, correction or deletion where applicable, or report a privacy concern, contact sparkskye through the <a href="https://dsc.gg/sparkskye">official Discord community</a>. Please do not post sensitive information publicly. This policy may be updated as the website changes.</p>
+</article>
+</main>
+</body>
+</html>
