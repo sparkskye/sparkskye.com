@@ -34,7 +34,7 @@ export async function publishedFeed(request,params) {
   for(const [key,value] of params) {
     if(["type","sort","limit","offset","q","id"].includes(key))target.searchParams.append(key,value);
   }
-  const res=await fetch(target,{redirect:"error",headers:{Accept:"application/json"}});
+  const res=await fetch(target.href,{redirect:"manual",headers:{Accept:"application/json"}});
   if(res.status===404)return {posts:[],more:false};
   if(!res.ok)throw Error("upstream "+res.status);
   const data=await res.json();
