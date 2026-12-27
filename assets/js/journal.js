@@ -89,7 +89,7 @@ export function renderMarkdown(text){
 }
 const pending=new Map(),counted=new Set();
 function visible(card){
-  if(document.hidden||!card.isConnected||card.closest(".home-copy")&&getComputedStyle(card.closest(".home-copy")).visibility==="hidden")return false;
+  if(document.hidden||!card.isConnected||getComputedStyle(card).visibility==="hidden")return false;
   const r=card.getBoundingClientRect(),height=Math.min(r.bottom,innerHeight)-Math.max(r.top,0);
   return height>=Math.min(r.height,innerHeight)*.5&&r.right>0&&r.left<innerWidth;
 }
@@ -177,11 +177,17 @@ if(root){
   try{
     const res=await fetch("/api/journal?"+q,{signal:controller.signal});if(!res.ok)throw Error(String(res.status));
     const data=await res.json();if(rev!==revision)return;
+    if(data.uploads==="pending" && !append){
+      feed.replaceChildren(node("p","loading upload history…","journal-empty"));
+      setTimeout(()=>{if(rev===revision)load();},1600);
+      return;
+    }
     if(!append)feed.replaceChildren();
     for(const post of data.posts)feed.append(makeCard(post));
     offset+=data.posts.length;
     const count=root.querySelector("#countLabel");if(count)count.textContent=offset+" shown";
-    if(!offset)feed.append(node("p","no journal entries yet","journal-empty"));
+    if(data.uploads==="error")feed.append(node("p","some channels are unavailable — try again shortly","journal-empty"));
+    else if(!offset)feed.append(node("p","no journal entries yet","journal-empty"));
     if(more)more.hidden=!data.more;
     schedule();
   }catch(e){if(e.name==="AbortError"||rev!==revision)return;if(!append)feed.replaceChildren(node("p","journal unavailable — please try again later","journal-empty"));if(more&&!append)more.hidden=true;}

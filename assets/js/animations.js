@@ -1,3 +1,4 @@
+import {gallerySort} from "/assets/js/gallery-sort.js";
 import {smallThumbnail,setCardImage} from "/assets/js/card-thumbnails.js";
 import {fetchDownloadBlob} from "/assets/js/download-progress.js";
 import {itemStatsKey,attachItemStats,recordItemView,refreshDownloadStats} from "/assets/js/item-stats.js";
@@ -32,11 +33,6 @@ const els = {
   modalActions: qs("#modalActions"),
 };
 
-const SORTS = [
-  { key: "date", label: "NEWEST" },
-  { key: "az", label: "A-Z" },
-  { key: "file-size", label: "FILE SIZE" },
-];
 
 const state = {
   category: getUrlParam("category", "all"),
@@ -133,50 +129,20 @@ function renderCategoryChips() {
   }
 }
 
-function renderSortChips() {
-  clearNode(els.sortChips);
-  for (const sort of SORTS) {
-    els.sortChips.appendChild(makeChip({
-      label: state.sort === "oldest" && sort.key === "date" ? "OLDEST" : state.sort === "za" && sort.key === "az" ? "Z-A" : sort.label,
-      active: state.sort === sort.key || (sort.key === "date" && state.sort === "oldest") || (sort.key === "az" && state.sort === "za"),
-      onClick: () => {
-        if (state.sort === sort.key && !["date","az"].includes(sort.key)) return;
-        state.sort = state.sort === sort.key ? (sort.key === "date" ? "oldest" : "za") : sort.key;
-        setUrlParam("sort", state.sort);
-        renderSortChips();
-        applyFiltersAndRenderGrid();
-      },
-    }));
-  }
-}
-
-function sortItems(items) {
-  if (state.sort === "oldest" || state.sort === "za") { const previous=state.sort; state.sort=previous==="oldest"?"date":"az"; try{return sortItems(items).reverse();}finally{state.sort=previous;} }
-  const out = [...items];
-  if (state.sort === "az") return out.sort((a, b) => (a.name || "").localeCompare(b.name || ""));
-  if (state.sort === "file-size") {
-    return out.sort((a, b) =>
-      numberValue(b.blendSize || b.files?.blend?.size || b.videoSize || b.files?.video?.size) - numberValue(a.blendSize || a.files?.blend?.size || a.videoSize || a.files?.video?.size) ||
-      (a.name || "").localeCompare(b.name || "")
-    );
-  }
-  return out.sort((a, b) =>
-    dateValue(b.videoCreatedTime || b.files?.video?.createdTime || b.videoModifiedTime || b.files?.video?.modifiedTime) - dateValue(a.videoCreatedTime || a.files?.video?.createdTime || a.videoModifiedTime || a.files?.video?.modifiedTime) ||
-    (a.name || "").localeCompare(b.name || "")
-  );
-}
-
+const sorting = gallerySort("animations",state,makeChip,setUrlParam,applyFiltersAndRenderGrid);
 function applyFiltersAndRenderGrid() {
   const q = String(state.q || "").trim().toLowerCase();
-  const items = sortItems(state.items.filter((it) =>
+  const items = state.items.filter((it) =>
     !q ||
     (it.name || "").toLowerCase().includes(q) ||
     (it.categoryLabel || "").toLowerCase().includes(q) ||
     formatList(it).toLowerCase().includes(q)
-  ));
-  state.filtered = items;
-  els.count.textContent = `${items.length} shown`;
-  renderGrid(items);
+  );
+  return sorting.order(items, ordered => {
+    state.filtered = ordered;
+    els.count.textContent = `${ordered.length} shown`;
+    renderGrid(ordered);
+  });
 }
 
 function renderGrid(items) {
@@ -472,7 +438,7 @@ let galleryLoadSeq=0;
 async function loadDataAndRender() {
   const mySeq=++galleryLoadSeq;
   showLoading();
-  renderSortChips();
+  sorting.render();
   const res = await fetchAnimationItems(state.category).catch(() => ({ items: [], groups: [] }));
   if(mySeq!==galleryLoadSeq)return;
   if(Array.isArray(res.categories))state.categories=res.categories;
@@ -486,7 +452,7 @@ async function loadDataAndRender() {
   }
   state.items = direct.length ? direct : fromGroups;
   stopLoading();
-  applyFiltersAndRenderGrid();
+  await applyFiltersAndRenderGrid();
   maybeOpenPreviewFromUrl();
 }
 

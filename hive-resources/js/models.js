@@ -1,3 +1,4 @@
+import {gallerySort} from "/assets/js/gallery-sort.js";
 import {itemStatsKey,attachItemStats,recordItemView,refreshDownloadStats} from "/assets/js/item-stats.js";
 import {restoreCardSnapshot,saveCardSnapshot} from "/assets/js/card-thumbnails.js";
 import {fetchDownloadBlob} from "/assets/js/download-progress.js";
@@ -39,6 +40,7 @@ const els = {
 };
 
 const state = {
+  sort: getUrlParam("sort","az"),
   games: [],
   game: slugify(getUrlParam("game", "")),
   folder: String(getUrlParam("folder", "all") || "all").toLowerCase(),
@@ -242,6 +244,8 @@ function flattenItemsFromGroups(groups) {
       seen.add(dedupeKey);
 
       out.push({
+        size: it.size ?? it.fileSize ?? it.glbSize ?? it.modelSize,
+        createdTime: it.createdTime || it.createdAt || it.glbCreatedTime || it.modelCreatedTime,
         name: it.name,
         modelId,
         relPath: it.path || it.folderLabel || groupLabel || "",
@@ -260,6 +264,8 @@ function flattenItemsFromGroups(groups) {
     seen.add(dedupeKey);
 
     out.push({
+      size: it.size ?? it.fileSize ?? it.glbSize ?? it.modelSize,
+      createdTime: it.createdTime || it.createdAt || it.glbCreatedTime || it.modelCreatedTime,
       name: it.name,
       modelId,
       relPath: it.path || it.folderLabel || "",
@@ -272,6 +278,8 @@ function flattenItemsFromGroups(groups) {
   if (!out.length) {
     for (const it of allGroup?.items || []) {
       out.push({
+        size: it.size ?? it.fileSize ?? it.glbSize ?? it.modelSize,
+        createdTime: it.createdTime || it.createdAt || it.glbCreatedTime || it.modelCreatedTime,
         name: it.name,
         modelId: it.modelId || it.id || it.fileId,
         relPath: it.path || it.folderLabel || "",
@@ -286,6 +294,7 @@ function flattenItemsFromGroups(groups) {
   return out;
 }
 
+const sorting = gallerySort("models",state,makeChip,setUrlParam,applyFiltersAndRenderGrid);
 function applyFiltersAndRenderGrid() {
   const q = (state.q || "").trim().toLowerCase();
   const folder = (state.folder || "all").toLowerCase();
@@ -302,9 +311,11 @@ function applyFiltersAndRenderGrid() {
     return (it.name || "").toLowerCase().includes(q) || (it.folderLabel || "").toLowerCase().includes(q);
   });
 
-  state.filtered = items;
-  els.count.textContent = `${items.length} shown`;
-  renderGrid(items);
+  return sorting.order(items, ordered => {
+    state.filtered = ordered;
+    els.count.textContent = `${ordered.length} shown`;
+    renderGrid(ordered);
+  });
 }
 
 function startDotLoader(el, baseText) {
@@ -717,7 +728,7 @@ async function loadDataAndRender() {
 
     renderFolderChips(groups);
     state.items = flattenItemsFromGroups(groups);
-    applyFiltersAndRenderGrid();
+    await applyFiltersAndRenderGrid();
     maybeOpenPreviewFromUrl();
   } finally {
     if(mySeq===modelLoadSeq)showGridLoading(false);
@@ -726,6 +737,7 @@ async function loadDataAndRender() {
 
 (async function init() {
   initMobileNav();
+  sorting.render();
 
   if (!state.game) {
     state.game = "bedwars";
@@ -735,6 +747,8 @@ async function loadDataAndRender() {
   window.addEventListener("popstate", async () => {
     state.game = slugify(getUrlParam("game", "bedwars"));
     state.folder = String(getUrlParam("folder", "all") || "all").toLowerCase();
+    state.sort = getUrlParam("sort","az");
+    sorting.render();
     state.q = getUrlParam("q", "");
     state.previewId = getUrlParam("preview", "");
     els.search.value = state.q;

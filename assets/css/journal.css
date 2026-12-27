@@ -101,3 +101,21 @@ body.journal-page .chip.is-active{background:#00aaff!important;border-color:#00a
 .journal-copy-block{position:relative;margin:12px 0;min-width:0;}.journal-copy-block pre,.journal-copy-block blockquote{margin:0;padding-right:88px;min-height:36px;}.journal-block-copy{position:absolute;top:5px;right:5px;padding:5px 8px;font-size:10px;}.journal-home-preview .journal-block-copy{display:none;}.journal-home-preview .journal-copy-block pre,.journal-home-preview .journal-copy-block blockquote{padding-right:12px;}
 .journal-content img,.journal-content video,.journal-cover{width:auto;height:auto;max-width:85%;max-height:min(420px,55svh);object-fit:contain;margin:14px auto;}
 .journal-page #modal .journal-modal-card{max-height:calc(100dvh - 80px);overflow-y:auto;overscroll-behavior:contain;}.journal-page #modal .journal-modal-card>*{flex-shrink:0;}.journal-page #modal .modal__backdrop{touch-action:none;}.journal-page #modal{z-index:10000;}.journal-modal-open,.journal-modal-open body{overflow:hidden!important;overscroll-behavior:none;}.journal-modal-open body{position:fixed!important;width:100%;left:0;right:0;}.journal-page #modal .modal__close{display:none;}
+
+.liquid-home .home-copy > .journal-home {
+  visibility:hidden;
+  opacity:0;
+  pointer-events:none;
+  transform:translateY(12px);
+}
+.liquid-home.lp-journal-visible .home-copy > .journal-home {
+  visibility:visible;
+  opacity:1;
+  pointer-events:auto;
+  transform:none;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .liquid-home.lp-journal-visible .home-copy > .journal-home {
+    transition:opacity .55s ease,transform .6s cubic-bezier(.18,.8,.28,1);
+  }
+}

@@ -42,6 +42,9 @@
       if (!revealed && y >= revealAt) revealed = true;
       // After the first reveal, keep this copy visible until page reload.
       document.body.classList.toggle('lp-scrolled', revealed);
+      // Reveal the journal after the bio, keeping both visible on the way up.
+      const journalAt = Math.min(revealAt + 140, scrollRange * .75);
+      if (revealed && y >= journalAt) document.body.classList.add('lp-journal-visible');
       const fraction = Math.min(1, y / 220);
       const offset = Math.max(0, heroRise * (1 - fraction));
       document.body.style.setProperty('--lp-home-hero-offset', offset.toFixed(2) + 'px');
@@ -56,7 +59,7 @@
     };
     const resetHome = () => {
       revealed = false;
-      document.body.classList.remove('lp-scrolled');
+      document.body.classList.remove('lp-scrolled','lp-journal-visible');
       document.body.style.setProperty('--lp-home-hero-offset', heroRise.toFixed(2) + 'px');
       window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     };
