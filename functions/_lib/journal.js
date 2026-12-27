@@ -25,3 +25,26 @@ export function safeUrl(value,origin) {
 export function escapeHtml(value) {
   return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
+
+// Only when production lacks a D1 binding. Forward public reads without cookies or credentials.
+export async function publishedFeed(request,params) {
+  const host=new URL(request.url).hostname;
+  if(!["sparkskye.com","www.sparkskye.com"].includes(host)) return null;
+  const target=new URL("https://testing.sparkskye.com/api/journal");
+  for(const [key,value] of params) {
+    if(["type","sort","limit","offset","q","id"].includes(key))target.searchParams.append(key,value);
+  }
+  const res=await fetch(target,{redirect:"error",headers:{Accept:"application/json"}});
+  if(res.status===404)return {posts:[],more:false};
+  if(!res.ok)throw Error("Journal feed unavailable");
+  const data=await res.json();
+  if(!Array.isArray(data.posts))throw Error("Invalid journal feed");
+  return data;
+}
+
+export async function publishedPost(request,db,id) {
+  if(!ID.test(id))return null;
+  if(db)return (await queryJournal(db,"SELECT "+PUBLIC_COLUMNS+" FROM journal_posts WHERE "+publicWhere+" AND id=?",[Date.now(),id])).results?.[0];
+  const data=await publishedFeed(request,new URLSearchParams({id}));
+  return data?.posts.find(post=>post.id===id);
+}

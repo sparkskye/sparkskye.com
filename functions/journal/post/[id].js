@@ -1,9 +1,9 @@
-import {ID, PUBLIC_COLUMNS, publicWhere, queryJournal, escapeHtml as esc, safeUrl} from "../../_lib/journal.js";
+import {ID, publishedPost, escapeHtml as esc, safeUrl} from "../../_lib/journal.js";
 export async function onRequestGet({request,env,params}) {
   const id=params.id;
-  if(!ID.test(id)||!env.JOURNAL_DB)return new Response("Journal post unavailable",{status:404});
+  if(!ID.test(id))return new Response("Journal post unavailable",{status:404});
   try{
-    const row=(await queryJournal(env.JOURNAL_DB,"SELECT "+PUBLIC_COLUMNS+" FROM journal_posts WHERE "+publicWhere+" AND id=?",[Date.now(),id])).results?.[0];
+    const row=await publishedPost(request,env.JOURNAL_DB,id);
     if(!row)return new Response("Journal post not found",{status:404});
     const origin=new URL(request.url).origin;
     const slug=String(row.title).normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,90)||"memo";

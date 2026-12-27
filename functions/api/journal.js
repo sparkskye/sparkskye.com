@@ -1,12 +1,19 @@
 import {syncJournal,syncYouTube} from "../_lib/journal-sync.js";
-import {TYPES, ID, PUBLIC_COLUMNS, publicWhere, queryJournal, json} from "../_lib/journal.js";
+import {publishedFeed,TYPES, ID, PUBLIC_COLUMNS, publicWhere, queryJournal, json} from "../_lib/journal.js";
 export async function onRequest({request,env,waitUntil}) {
   if(request.method!=="GET") return json({error:"Method not allowed"},405);
-  if(!env.JOURNAL_DB) return json({error:"Journal unavailable"},503);
+
   const origin=new URL(request.url).origin;
   const q=new URL(request.url).searchParams;
   const id=q.get("id"), types=[...new Set(q.getAll("type"))];
   if((id&&!ID.test(id))||types.some(t=>!TYPES.includes(t))) return json({error:"Invalid filter"},400);
+  if(!env.JOURNAL_DB) {
+    try {
+      const data=await publishedFeed(request,q);
+      if(data)return json(data,id&&!data.posts.length?404:200);
+    } catch {}
+    return json({error:"Journal unavailable"},503);
+  }
   // Include historical uploads before applying search, ordering and pagination.
   if(types.includes("gallery") && !types.includes("youtube")) types.push("youtube");
   let uploads;
