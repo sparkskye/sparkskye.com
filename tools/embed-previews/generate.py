@@ -15,8 +15,8 @@ def items(data):
     return data.get("items",[])+[i for g in data.get("groups",[]) for i in g.get("items",[])]
 def fileurl(id): return "/api/file?id="+id+"&inline=1"
 def allowed(i):
-    # Only rendered cape previews are exempt from the showcase restriction.
-    if i.get("kind") == "cape": return True
+    # Rendered previews are permitted for showcase items; original files are not published.
+    if i.get("kind") in ("skin", "cape", "model"): return True
     return not i.get("showcaseOnly") and not any(str(f.get("name","")).strip().startswith("?") for f in [i,*i.get("files",{}).values(),*i.get("formats",[]),*i.get("variations",[])] if isinstance(f,dict))
 def listing():
     for i in api("art",category="all").get("items",[]):
@@ -24,7 +24,11 @@ def listing():
         if k not in ("skin","cape","model") or not allowed(i):continue
         f=i.get("files",{})
         f=f.get("image") if k in ("skin","cape") else f.get("gltf") or f.get("glb")
-        if not f or not f.get("id"):continue
+        if not f or not (f.get("id") or f.get("fileId")):
+            print("Missing source file:", i.get("name"), flush=True)
+            continue
+        f["id"] = f.get("id") or f["fileId"]
+        print("Eligible:", i.get("name"), k, flush=True)
         yield "art-"+f["id"],dict(kind=k,url=f.get("previewUrl") or fileurl(f["id"]),metadata=i.get("wearableMetadata"),metadataUrl=i.get("animationMetadataUrl"))
 
 def fingerprint(spec):
@@ -89,3 +93,4 @@ name="manifest.json"
 id=upload(name,json.dumps(manifest).encode(),"application/json",existing.get(name,{}).get("id"))
 print("MANIFEST_ID="+id)
 print("Failed items:",failures)
+if failures: raise SystemExit("Some previews failed; see item logs")

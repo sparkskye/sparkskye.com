@@ -93,3 +93,21 @@ export function refreshDownloadStats(url) {
     if(key) enqueue(key);
   }catch{}
 }
+
+// Read existing counters in batches without recording impressions.
+export async function loadSortCounts(keys) {
+  const unique = [...new Set(keys.filter(Boolean))];
+  let next=0;
+  async function worker() {
+    while(next<unique.length) {
+      const batch=unique.slice(next,next+=30);
+      const query=new URLSearchParams(batch.map(key=>["key",key]));
+      const res=await fetch("/api/item-stats?"+query,{cache:"no-store"});
+      const data=await res.json();
+      if(!res.ok || !data.enabled) throw Error("Statistics unavailable");
+      for (const [key,counts] of Object.entries(data.items)) publish(key,counts);
+    }
+  }
+  await Promise.all(Array.from({length:Math.min(4,Math.ceil(unique.length/30))},worker));
+  return cached;
+}

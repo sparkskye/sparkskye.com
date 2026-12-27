@@ -1,3 +1,4 @@
+import {ingestJournalItems} from "../_lib/journal-sync.js";
 const DESIGN_ROOT_FOLDER_ID = "1DUmxNnEdzNo55jmW32nxEQW4GtWFNyAk";
 
 const MANUAL_CATEGORIES = [
@@ -74,6 +75,7 @@ export async function onRequest(context) {
     for(const group of results){groups.push(group);allItems.push(...group.items);}
   }
 
+  if(requestUrl.hostname==="testing.sparkskye.com" && context.env.JOURNAL_DB && allItems.length){context.waitUntil(ingestJournalItems(context.env.JOURNAL_DB,"design",allItems).catch(e=>console.warn("Journal gallery ingestion",e.message)));}
   if (selected === "all") groups.unshift({ key: "all", label: "ALL DESIGN", items: allItems });
 
   return jsonResponse_({

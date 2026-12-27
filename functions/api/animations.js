@@ -1,3 +1,4 @@
+import {ingestJournalItems} from "../_lib/journal-sync.js";
 const ANIMATION_ROOT_FOLDER_ID = "1dYQ5xLsWSdGxB63mbHS06u7ZlDMuJq3L";
 
 // Fallback so the first animation type works even before Drive category
@@ -83,6 +84,7 @@ export async function onRequest(context) {
     for(const group of results){groups.push(group);allItems.push(...group.items);}
   }
 
+  if(requestUrl.hostname==="testing.sparkskye.com" && context.env.JOURNAL_DB && allItems.length){context.waitUntil(ingestJournalItems(context.env.JOURNAL_DB,"animations",allItems).catch(e=>console.warn("Journal gallery ingestion",e.message)));}
   if (selected === "all") groups.unshift({ key: "all", label: "ALL ANIMATION", items: allItems });
 
   return jsonResponse_({

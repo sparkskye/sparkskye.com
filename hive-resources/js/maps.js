@@ -1,3 +1,4 @@
+import {gallerySort} from "/assets/js/gallery-sort.js";
 import {itemStatsKey,attachItemStats,recordItemView,refreshDownloadStats} from "/assets/js/item-stats.js";
 import {smallThumbnail} from "/assets/js/card-thumbnails.js";
 import {fetchDownloadBlob} from "/assets/js/download-progress.js";
@@ -37,6 +38,7 @@ const els = {
 };
 
 const state = {
+  sort: getUrlParam("sort","az"),
   games: [],
   game: slugify(getUrlParam("game", "")),
   mode: String(getUrlParam("mode", "all") || "all").toLowerCase(),
@@ -287,6 +289,8 @@ function flattenItemsFromGroups(groups, gameKey) {
 
       const thumb = pickThumb(it);
       out.push({
+        size: it.size ?? it.fileSize ?? it.glbSize ?? it.modelSize,
+        createdTime: it.createdTime || it.createdAt || it.glbCreatedTime || it.modelCreatedTime,
         name: it.name || it.title || "(untitled)",
         gameKey: gameKey || state.game,
         glbId,
@@ -309,6 +313,8 @@ function flattenItemsFromGroups(groups, gameKey) {
 
     const thumb = pickThumb(it);
     out.push({
+      size: it.size ?? it.fileSize ?? it.glbSize ?? it.modelSize,
+      createdTime: it.createdTime || it.createdAt || it.glbCreatedTime || it.modelCreatedTime,
       name: it.name || it.title || "(untitled)",
       gameKey: gameKey || state.game,
       glbId,
@@ -326,6 +332,8 @@ function flattenItemsFromGroups(groups, gameKey) {
       const glbId = pickGlbId(it);
       const thumb = pickThumb(it);
       out.push({
+        size: it.size ?? it.fileSize ?? it.glbSize ?? it.modelSize,
+        createdTime: it.createdTime || it.createdAt || it.glbCreatedTime || it.modelCreatedTime,
         name: it.name || it.title || "(untitled)",
         gameKey: gameKey || state.game,
         glbId,
@@ -343,6 +351,7 @@ function flattenItemsFromGroups(groups, gameKey) {
   return out;
 }
 
+const sorting = gallerySort("maps",state,makeChip,setUrlParam,applyFiltersAndRenderGrid);
 function applyFiltersAndRenderGrid() {
   const q = (state.q || "").trim().toLowerCase();
   const mode = (state.mode || "all").toLowerCase();
@@ -363,9 +372,11 @@ function applyFiltersAndRenderGrid() {
     );
   });
 
-  state.filtered = items;
-  els.count.textContent = `${items.length} shown`;
-  renderGrid(items);
+  return sorting.order(items, ordered => {
+    state.filtered = ordered;
+    els.count.textContent = `${ordered.length} shown`;
+    renderGrid(ordered);
+  });
 }
 
 function startDotLoader(el, baseText) {
@@ -1152,7 +1163,7 @@ async function loadDataAndRender() {
       setUrlParam("mode", "all");
 
       renderModeChips([]);
-      applyFiltersAndRenderGrid();
+      await applyFiltersAndRenderGrid();
       maybeOpenPreviewFromUrl();
       return;
     }
@@ -1175,7 +1186,7 @@ async function loadDataAndRender() {
 
     renderModeChips(groups);
     state.items = flattenItemsFromGroups(groups, state.game);
-    applyFiltersAndRenderGrid();
+    await applyFiltersAndRenderGrid();
     maybeOpenPreviewFromUrl();
   } finally {
     if (mySeq === loadSeq) showGridLoading(false);
@@ -1184,6 +1195,7 @@ async function loadDataAndRender() {
 
 (async function init() {
   initMobileNav();
+  sorting.render();
 
   if (!state.game) {
     state.game = "bedwars";
@@ -1193,6 +1205,8 @@ async function loadDataAndRender() {
   window.addEventListener("popstate", async () => {
     state.game = slugify(getUrlParam("game", "bedwars"));
     state.mode = String(getUrlParam("mode", "all") || "all").toLowerCase();
+    state.sort = getUrlParam("sort","az");
+    sorting.render();
     state.q = getUrlParam("q", "");
     state.previewId = getUrlParam("preview", "");
     els.search.value = state.q;

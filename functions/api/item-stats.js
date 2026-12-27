@@ -24,6 +24,12 @@ export async function onRequest({request,env}) {
     if (raw.length>1024) return json({error:"Invalid body"},400);
     let data;try {data=JSON.parse(raw);} catch {return json({error:"Invalid JSON"},400);}
     if (!validItemKey(data?.key)) return json({error:"Invalid key"},400);
+    if(data.key.startsWith("journal:")){
+      const id=data.key.slice(8);
+      if(!env.JOURNAL_DB||!/^[A-Za-z0-9_-]{1,120}$/.test(id))return json({error:"Invalid journal entry"},404);
+      const post=await env.JOURNAL_DB.prepare("SELECT id FROM journal_posts WHERE id=? AND status='published' AND published_at<=?").bind(id,Date.now()).first();
+      if(!post)return json({error:"Journal entry not found"},404);
+    }
     const counts=await incrementItem(db,data.key,"views");
     return json({enabled:true,items:{[data.key]:counts}});
   } catch (error) {

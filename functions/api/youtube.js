@@ -164,7 +164,10 @@ async function fetchChannelVideosWithApi_(channelId, apiKey, debug) {
   const ids = [];
   let pageToken = "";
 
-  for (let page = 0; page < 3; page += 1) {
+  // Journal links can target uploads beyond the first 150 videos.
+  const seenPages = new Set();
+  for (let page = 0; !seenPages.has(pageToken); page += 1) {
+    seenPages.add(pageToken);
     const playlistUrl = new URL("https://www.googleapis.com/youtube/v3/playlistItems");
     playlistUrl.searchParams.set("part", "contentDetails");
     playlistUrl.searchParams.set("playlistId", uploadsPlaylistId);
