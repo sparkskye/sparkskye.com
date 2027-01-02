@@ -4,11 +4,11 @@ const CYCLE_SECONDS = 5;
 // Remove the shared rig prefix only when each resulting label stays distinct.
 function clipLabels(clips) {
   const names = clips.map((c,i) => c.name?.trim() || "Animation " + (i+1));
-  const parts = names.map(name => name.split(/[.:/]+/));
-  while (parts.every(p => p.length > 1 && p[0] === parts[0][0])) {
+  const parts = names.map(name => name.split(/[.:/_\s]+/));
+  while (parts.length > 1 && parts.every(p => p.length > 1 && p[0] === parts[0][0])) {
     parts.forEach(p => p.shift());
   }
-  const short = parts.map(p => p.join(" ").replace(/_+/g," ").trim());
+  const short = parts.map(p => p.join(" ").trim());
   return short.every(Boolean) && new Set(short).size === names.length ? short : names;
 }
 
