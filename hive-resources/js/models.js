@@ -254,7 +254,7 @@ function flattenItemsFromGroups(groups) {
         relPath: it.path || it.folderLabel || groupLabel || "",
         folderKey: groupKey,
         folderLabel: it.folderLabel || groupLabel || "",
-        ext: "gltf",
+        ext: String(it.ext || "").toLowerCase() === "glb" ? "glb" : "gltf",
       });
     }
   }
@@ -274,7 +274,7 @@ function flattenItemsFromGroups(groups) {
       relPath: it.path || it.folderLabel || "",
       folderKey: slugify(it.folderLabel || "") || "root",
       folderLabel: it.folderLabel || "",
-      ext: "gltf",
+      ext: String(it.ext || "").toLowerCase() === "glb" ? "glb" : "gltf",
     });
   }
 
@@ -288,7 +288,7 @@ function flattenItemsFromGroups(groups) {
         relPath: it.path || it.folderLabel || "",
         folderKey: slugify(it.folderLabel || "") || "all",
         folderLabel: it.folderLabel || "",
-        ext: "gltf",
+        ext: String(it.ext || "").toLowerCase() === "glb" ? "glb" : "gltf",
       });
     }
   }
@@ -457,8 +457,8 @@ function renderGrid(items) {
     const viewer = document.createElement("div");
     viewer.className = "card__viewer";
 
-    const filename = `${slugify(it.name)}.gltf`;
-    const trackedDownload = trackedDownloadUrl(it.modelId, slugify(it.name) || "model", "gltf", {
+    const filename = `${slugify(it.name)}.${it.ext}`;
+    const trackedDownload = trackedDownloadUrl(it.modelId, slugify(it.name) || "model", it.ext, {
       kind: "model-gltf",
       item: itemStatsKey("models",it),
       asset: it.name,
@@ -590,8 +590,8 @@ async function openModal(it, opts = {}) {
   if (!opts.skipUrlUpdate) history.replaceState({}, "", previewLink);
 
   const baseName = slugify(it.name) || "model";
-  const filename = `${baseName}.gltf`;
-  const dl = trackedDownloadUrl(it.modelId, baseName, "gltf", {
+  const filename = `${baseName}.${it.ext}`;
+  const dl = trackedDownloadUrl(it.modelId, baseName, it.ext, {
     kind: "model-gltf",
     item: itemStatsKey("models",it),
     asset: it.name,
@@ -875,3 +875,4 @@ async function downloadViaFetch(url, filename, opts = {}) {
     restoreButton(1800);
   }
 }
+

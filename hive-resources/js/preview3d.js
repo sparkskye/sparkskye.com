@@ -12,6 +12,8 @@ import * as THREE from "https://unpkg.com/three@0.160.0/build/three.module.js";
 import { GLTFLoader } from "https://unpkg.com/three@0.160.0/examples/jsm/loaders/GLTFLoader.js";
 import { OrbitControls } from "https://unpkg.com/three@0.160.0/examples/jsm/controls/OrbitControls.js";
 
+import { ModelAnimation } from "./model-animation.js";
+
 const MAX_DPR = 2;
 
 function makeRenderer(canvas, options = {}) {
@@ -145,7 +147,7 @@ async function loadScene(url) {
   loader.setResourcePath(new URL("./", absUrl).href);
 
   const gltf = await loader.loadAsync(absUrl);
-  return gltf.scene;
+  return gltf;
 }
 
 function attachResizeObserver(container, fn) {
@@ -195,7 +197,7 @@ export class CardPreview {
     this.ro = attachResizeObserver(this.container, resize);
     resize();
 
-    const root = await loadScene(modelUrl);
+    const { scene: root } = await loadScene(modelUrl);
     if (this.disposed) { disposeObject3D(root); return; }
     this.root = root;
 
@@ -310,12 +312,14 @@ export class ModalPreview {
     this.controls.dampingFactor = 0.08;
     this.controls.enablePan = false;
 
-    const loadedRoot = await loadScene(modelUrl);
+    const { scene: loadedRoot, animations } = await loadScene(modelUrl);
     if (this.disposed || generation !== this._openGeneration) {
       disposeObject3D(loadedRoot);
       return;
     }
-    this.root = loadedRoot;
+    // Apply preview framing to a separate parent so root animation tracks retain their original transforms.
+    this.root = new THREE.Group();
+    this.root.add(loadedRoot);
     forceNearestAndUnlit(this.root);
     this.scene.add(this.root);
     centerAndFrame(this.root, this.camera);
@@ -337,8 +341,13 @@ export class ModalPreview {
     this.controls.addEventListener('change',emitZoom);
     emitZoom();
 
-    const tick = () => {
-      if (this.disposed) return;
+    this.animation = new ModelAnimation(THREE, loadedRoot, animations || [], this.container);
+    let lastFrame = performance.now();
+    const tick = (now = performance.now()) => {
+      if (this.disposed || generation !== this._openGeneration) return;
+      const delta = (now - lastFrame) / 1000;
+      lastFrame = now;
+      this.animation?.update(delta);
       this.raf = requestAnimationFrame(tick);
       this.controls?.update();
       this.renderer?.render(this.scene, this.camera);
@@ -358,6 +367,8 @@ export class ModalPreview {
     this.disposed = true;
     if (this.raf) cancelAnimationFrame(this.raf);
     this.raf = null;
+    this.animation?.dispose();
+    this.animation = null;
 
     try { this.ro?.disconnect(); } catch {}
     this.ro = null;
@@ -389,3 +400,4 @@ export class ModalPreview {
     } catch {}
   }
 }
+

@@ -364,3 +364,90 @@ body.hive-polished .hero__quicklinks a.gm-social-link:is(:hover,:focus-visible) 
 @media(prefers-reduced-motion:reduce) {
   .modal__viewer .viewer__loading.is-loading::after { animation: none; }
 }
+
+
+/* Shared expanded-model animation controls. Independent of the orbit canvas and zoom toolbar. */
+.modal__viewer > .model-animation {
+  position:absolute;
+  z-index:20;
+  bottom:14px;
+  left:50%;
+  transform:translateX(-50%);
+  width:max-content;
+  max-width:calc(100% - 150px);
+  box-sizing:border-box;
+  padding:6px 10px;
+  border:1px solid rgba(255,255,255,.15);
+  border-radius:18px;
+  background:rgba(20,20,20,.88);
+  color:#fff;
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+  font:11px MCFive,Minecraftia,monospace;
+  touch-action:manipulation;
+}
+.model-animation__row,.model-animation__timeline {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  min-width:0;
+}
+.model-animation__button,.model-animation__select {
+  color:inherit;
+  background:rgba(255,255,255,.06);
+  border:1px solid transparent;
+  border-radius:999px;
+  font:inherit;
+  min-height:34px;
+  box-sizing:border-box;
+  cursor:pointer;
+  transition:background .18s ease,border-color .18s ease,transform .18s ease;
+}
+.model-animation__button {
+  flex:0 0 34px;
+  width:34px;
+  font:20px/1 system-ui,sans-serif;
+  padding:0;
+}
+.model-animation__select {
+  min-width:0;
+  max-width:210px;
+  flex:1 1 auto;
+  padding:0 8px;
+  color-scheme:dark;
+}
+.model-animation__button:enabled:hover,.model-animation__select:hover,
+.model-animation__button:focus-visible,.model-animation__select:focus-visible {
+  border-color:var(--accent);
+}
+.model-animation__button:enabled:active {transform:scale(.94)}
+.model-animation__button[aria-pressed="true"] {
+  background:var(--accent);
+  color:#151515;
+}
+.model-animation__button:disabled,.model-animation__range:disabled {opacity:.4;cursor:default}
+.model-animation__range {
+  min-width:0;
+  width:125px;
+  flex:1 1 auto;
+  accent-color:var(--accent);
+  margin:0;
+  cursor:pointer;
+}
+.model-animation__time {white-space:nowrap;font:11px/1.2 system-ui,sans-serif;color:#ccc}
+body.hive-polished .modal__viewer > .model-animation {max-width:calc(100% - 24px)}
+@media (max-width:650px) {
+  .modal__viewer > .model-animation {
+    bottom:58px;
+    max-width:calc(100% - 20px);
+    padding:5px 7px;
+  }
+  body.hive-polished .modal__viewer > .model-animation {bottom:12px}
+  .model-animation__button {width:36px;flex-basis:36px;min-height:36px}
+  .model-animation__select {max-width:155px;min-height:36px}
+}
+@media (prefers-reduced-motion:reduce) {
+  .model-animation__button,.model-animation__select {transition:none}
+}
