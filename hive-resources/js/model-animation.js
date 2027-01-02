@@ -1,7 +1,16 @@
 // Playback for one expanded model. Card previews never instantiate this class.
 const FADE_SECONDS = .18;
 const CYCLE_SECONDS = 5;
-const timeLabel = t => (Number.isFinite(t) ? t : 0).toFixed(1) + "s";
+// Remove the shared rig prefix only when each resulting label stays distinct.
+function clipLabels(clips) {
+  const names = clips.map((c,i) => c.name?.trim() || "Animation " + (i+1));
+  const parts = names.map(name => name.split(/[.:/]+/));
+  while (parts.every(p => p.length > 1 && p[0] === parts[0][0])) {
+    parts.forEach(p => p.shift());
+  }
+  const short = parts.map(p => p.join(" ").replace(/_+/g," ").trim());
+  return short.every(Boolean) && new Set(short).size === names.length ? short : names;
+}
 
 export class ModelAnimation {
   constructor(THREE, root, clips, container) {
@@ -60,7 +69,7 @@ export class ModelAnimation {
       this.menu.append(o);
     };
     option("Static pose", -1);
-    this.clips.forEach((c,i) => option(c.name || "Animation " + (i+1), i));
+    clipLabels(this.clips).forEach(option);
     this.menu.addEventListener("change", () => this.select(Number(this.menu.value), true));
     row.append(this.menu);
     if (multi) {
@@ -83,12 +92,11 @@ export class ModelAnimation {
     this.range.step = "0.001";
     this.range.setAttribute("aria-label", "Animation timeline");
     this.range.addEventListener("input", () => this.seek(Number(this.range.value)));
-    this.time = el("span", "model-animation__time");
-    timeline.append(this.range, this.time);
+    timeline.append(this.range);
     bar.append(row, timeline);
     // Arrow keys and swipes on controls must not advance the gallery item.
     for (const event of ["keydown", "keyup", "pointerdown", "pointerup", "click", "touchstart", "touchend"]) {
-      bar.addEventListener(event, e => e.stopPropagation());
+      bar.addEventListener(event, e => { if (e.key !== "Escape") e.stopPropagation(); });
     }
     container.append(bar);
   }
@@ -165,16 +173,18 @@ export class ModelAnimation {
     if (!this.range) return;
     const duration = this.index >= 0 ? this.clips[this.index].duration : 0;
     const t = this.index >= 0 ? this.actions[this.index].time : 0;
-    this.range.max = String(duration || 1);
+    if (this.range.max !== String(duration || 1)) this.range.max = String(duration || 1);
     this.range.value = String(t);
-    this.time.textContent = timeLabel(t) + " / " + timeLabel(duration);
+    this.range.style.setProperty("--played", (duration ? 100 * t / duration : 0) + "%");
   }
 
   updateControls() {
     if (!this.bar) return;
     this.menu.value = String(this.index);
+    this.menu.title = this.clips[this.index]?.name || "Static pose";
     this.play.disabled = this.range.disabled = this.index < 0;
     this.play.textContent = this.playing ? "Ⅱ" : "▶";
+    this.play.dataset.state = this.playing ? "playing" : "paused";
     this.play.title = this.playing ? "Pause animation" : "Play animation";
     this.play.setAttribute("aria-label", this.play.title);
     this.auto?.setAttribute("aria-pressed", String(this.cycling));

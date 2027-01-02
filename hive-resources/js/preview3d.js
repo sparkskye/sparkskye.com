@@ -116,20 +116,47 @@ function computeMeshBounds(root) {
   return box;
 }
 
-function centerAndFrame(root, camera) {
+// Measure a bounded set of poses once. Controls and playback never reframe the camera.
+function motionBounds(root, clips) {
+  const valid = clips.filter(c => c.duration > 0 && Number.isFinite(c.duration) && c.tracks.length);
+  if (!valid.length) return null;
+  const model = root.children[0];
+  const mixer = new THREE.AnimationMixer(model);
+  const bounds = new THREE.Box3();
+  const samples = Math.max(2, Math.min(12, Math.floor(72 / valid.length)));
+  try {
+    for (const clip of valid.slice(0, 36)) {
+      const action = mixer.clipAction(clip);
+      action.setLoop(THREE.LoopOnce, 1).play();
+      action.clampWhenFinished = true;
+      for (let i = 0; i <= samples; i++) {
+        action.time = clip.duration * i / samples;
+        mixer.update(0);
+        bounds.union(computeMeshBounds(root));
+      }
+      action.stop();
+    }
+  } finally {
+    mixer.stopAllAction();
+    mixer.uncacheRoot(model);
+  }
+  return bounds.isEmpty() ? null : bounds;
+}
+
+function centerAndFrame(root, camera, clips = []) {
   root.rotation.set(0, Math.PI, 0);
 
-  const box = computeMeshBounds(root);
+  const box = motionBounds(root, clips) || computeMeshBounds(root);
   const center = new THREE.Vector3();
   box.getCenter(center);
   root.position.sub(center);
 
   const sphere = new THREE.Sphere();
-  computeMeshBounds(root).getBoundingSphere(sphere);
+  box.getBoundingSphere(sphere);
   const radius = Math.max(sphere.radius, 0.0001);
 
   const fov = (camera.fov * Math.PI) / 180;
-  const dist = (radius / Math.tan(fov / 2)) * 1.25;
+  const dist = (radius / Math.tan(fov / 2)) * 1.25 / (clips.length ? Math.min(1, camera.aspect) : 1);
 
   camera.near = Math.max(0.01, dist / 100);
   camera.far = dist * 100;
@@ -322,7 +349,7 @@ export class ModalPreview {
     this.root.add(loadedRoot);
     forceNearestAndUnlit(this.root);
     this.scene.add(this.root);
-    centerAndFrame(this.root, this.camera);
+    centerAndFrame(this.root, this.camera, animations);
 
     this.controls.target.set(0, 0, 0);
     this.controls.update();
