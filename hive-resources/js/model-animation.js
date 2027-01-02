@@ -45,22 +45,6 @@ export class ModelAnimation {
     bar.setAttribute("role", "group");
     bar.setAttribute("aria-label", "Model animation controls");
     const row = el("div", "model-animation__row");
-    const button = (label, icon, fn) => {
-      const b = el("button", "model-animation__button", icon);
-      b.type = "button";
-      b.title = label;
-      b.setAttribute("aria-label", label);
-      b.addEventListener("click", fn);
-      row.append(b);
-      return b;
-    };
-    const multi = this.clips.length > 1;
-    if (multi) this.previous = button("Previous animation", "‹", () => this.step(-1));
-    this.play = button("Pause animation", "Ⅱ", () => {
-      if (this.index < 0) return;
-      this.playing = !this.playing;
-      this.updateControls();
-    });
     this.menu = el("select", "model-animation__select");
     this.menu.setAttribute("aria-label", "Select animation");
     const option = (name, value) => {
@@ -68,23 +52,16 @@ export class ModelAnimation {
       o.value = String(value);
       this.menu.append(o);
     };
+    if (this.clips.length > 1) option("Auto", "auto");
     option("Static pose", -1);
     clipLabels(this.clips).forEach(option);
-    this.menu.addEventListener("change", () => this.select(Number(this.menu.value), true));
+    this.menu.addEventListener("change", () => {
+      if (this.menu.value === "auto") {
+        this.cycling = true;
+        this.select(this.index < 0 ? 0 : this.index, false);
+      } else this.select(Number(this.menu.value));
+    });
     row.append(this.menu);
-    if (multi) {
-      this.next = button("Next animation", "›", () => this.step(1));
-      this.auto = button("Automatic cycling", "↻", () => {
-        this.cycling = !this.cycling;
-        if (this.cycling) {
-          if (this.index < 0) this.select(0, false);
-          this.playing = true;
-          this.elapsed = this.actions[this.index].time;
-        }
-        this.updateControls();
-      });
-      this.auto.setAttribute("aria-pressed", "true");
-    }
     const timeline = el("div", "model-animation__timeline");
     this.range = el("input", "model-animation__range");
     this.range.type = "range";
@@ -99,6 +76,8 @@ export class ModelAnimation {
       bar.addEventListener(event, e => { if (e.key !== "Escape") e.stopPropagation(); });
     }
     container.append(bar);
+    this.canvas = container.querySelector("canvas.previewCanvas--modal");
+    if (this.canvas) this.bindPlayback(this.canvas);
   }
 
   finishFade() {
@@ -133,10 +112,35 @@ export class ModelAnimation {
     this.updateControls();
   }
 
-  step(direction) {
-    const n = this.clips.length;
-    const index = this.index < 0 ? (direction > 0 ? 0 : n-1) : (this.index + direction + n) % n;
-    this.select(index, true);
+  bindPlayback(canvas) {
+    const toggle = () => {
+      if (this.index < 0) return;
+      this.playing = !this.playing;
+      this.updateControls();
+    };
+    let tap = null;
+    const cancel = () => { tap = null; };
+    const moved = e => Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 6;
+    canvas.tabIndex = 0;
+    canvas.setAttribute("role", "button");
+    canvas.addEventListener("pointerdown", e => {
+      tap = e.isPrimary && e.button === 0 ? { id:e.pointerId, x:e.clientX, y:e.clientY } : null;
+    });
+    canvas.addEventListener("pointermove", e => {
+      if (tap && (tap.id !== e.pointerId || moved(e))) cancel();
+    });
+    canvas.addEventListener("pointercancel", cancel);
+    canvas.addEventListener("wheel", cancel);
+    canvas.addEventListener("pointerup", e => {
+      if (tap && tap.id === e.pointerId && !moved(e) && e.button === 0) toggle();
+      cancel();
+    });
+    canvas.addEventListener("keydown", e => {
+      if (e.key === " " || e.key === "Enter") {
+        e.preventDefault();
+        if (!e.repeat) toggle();
+      }
+    });
   }
 
   seek(time) {
@@ -180,14 +184,15 @@ export class ModelAnimation {
 
   updateControls() {
     if (!this.bar) return;
-    this.menu.value = String(this.index);
+    this.menu.value = this.cycling ? "auto" : String(this.index);
+    if (this.clips.length > 1) this.menu.options[0].textContent = this.cycling ? "Auto · " + this.menu.options[this.index+2].textContent : "Auto";
     this.menu.title = this.clips[this.index]?.name || "Static pose";
-    this.play.disabled = this.range.disabled = this.index < 0;
-    this.play.textContent = this.playing ? "Ⅱ" : "▶";
-    this.play.dataset.state = this.playing ? "playing" : "paused";
-    this.play.title = this.playing ? "Pause animation" : "Play animation";
-    this.play.setAttribute("aria-label", this.play.title);
-    this.auto?.setAttribute("aria-pressed", String(this.cycling));
+    this.range.disabled = this.index < 0;
+    if (this.canvas) {
+      this.canvas.setAttribute("aria-label", this.index < 0 ? "Static model" :
+        this.playing ? "Pause animation" : "Play animation");
+      this.canvas.setAttribute("aria-disabled", String(this.index < 0));
+    }
     this.updateTimeline();
   }
 

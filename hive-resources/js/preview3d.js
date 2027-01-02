@@ -116,37 +116,77 @@ function computeMeshBounds(root) {
   return box;
 }
 
-// Measure a bounded set of poses once. Controls and playback never reframe the camera.
-function motionBounds(root, clips) {
-  const valid = clips.filter(c => c.duration > 0 && Number.isFinite(c.duration) && c.tracks.length);
-  if (!valid.length) return null;
+// Track the deepest shared mesh ancestor. Measure poses relative to that pivot
+// so a translation between actions never increases the model's apparent size.
+function animatedFraming(root, clips, camera) {
   const model = root.children[0];
-  const mixer = new THREE.AnimationMixer(model);
-  const bounds = new THREE.Box3();
-  const samples = Math.max(2, Math.min(12, Math.floor(72 / valid.length)));
-  try {
-    for (const clip of valid.slice(0, 36)) {
-      const action = mixer.clipAction(clip);
-      action.setLoop(THREE.LoopOnce, 1).play();
-      action.clampWhenFinished = true;
-      for (let i = 0; i <= samples; i++) {
-        action.time = clip.duration * i / samples;
-        mixer.update(0);
-        bounds.union(computeMeshBounds(root));
-      }
-      action.stop();
+  let pivot;
+  model.traverse(node => {
+    if (!node.isMesh) return;
+    const part = node.skeleton?.bones[0] || node;
+    if (!pivot) pivot = part;
+    let ancestor = part;
+    while (ancestor && ancestor !== pivot) ancestor = ancestor.parent;
+    while (!ancestor && pivot !== model && pivot.parent) {
+      pivot = pivot.parent;
+      ancestor = part;
+      while (ancestor && ancestor !== pivot) ancestor = ancestor.parent;
     }
-  } finally {
-    mixer.stopAllAction();
-    mixer.uncacheRoot(model);
-  }
-  return bounds.isEmpty() ? null : bounds;
+  });
+  pivot ||= model;
+  const anchor = new THREE.Vector3();
+  const measure = () => {
+    const box = computeMeshBounds(root);
+    return box.translate(pivot.getWorldPosition(anchor).negate());
+  };
+  const rest = measure();
+  const mixer = new THREE.AnimationMixer(model);
+  const samples = Math.max(2, Math.min(10, Math.floor(72 / clips.length)));
+  const bounds = clips.map(clip => {
+    const action = mixer.clipAction(clip);
+    action.setLoop(THREE.LoopOnce, 1).play();
+    action.clampWhenFinished = true;
+    const box = new THREE.Box3();
+    for (let i = 0; i <= samples; i++) {
+      action.time = clip.duration * i / samples;
+      mixer.update(0);
+      box.union(measure());
+    }
+    action.stop();
+    return box.isEmpty() ? rest : box;
+  });
+  mixer.uncacheRoot(model);
+  const size = new THREE.Vector3();
+  const fit = box => {
+    box.getSize(size);
+    const halfFov = Math.tan(camera.fov * Math.PI / 360);
+    return Math.max(.0001, size.z / 2 + .65 * Math.max(size.x / camera.aspect, size.y) / halfFov);
+  };
+  const baseline = camera.position.length();
+  const offset = new THREE.Vector3(), previous = new THREE.Vector3();
+  return playback => {
+    const box = bounds[playback.index] || rest;
+    box.getCenter(offset);
+    let distance = fit(box);
+    if (playback.retiring) {
+      const old = playback.retiring.action;
+      const from = bounds[playback.actions.indexOf(old)];
+      const weight = old.getEffectiveWeight();
+      offset.lerp(from.getCenter(previous), weight);
+      distance += (fit(from) - distance) * weight;
+    }
+    // Move only the outer wrapper. OrbitControls keeps the user's angle and zoom.
+    root.scale.setScalar(baseline / distance);
+    root.position.set(0, 0, 0);
+    pivot.getWorldPosition(anchor);
+    root.position.copy(anchor).addScaledVector(offset, root.scale.x).negate();
+  };
 }
 
-function centerAndFrame(root, camera, clips = []) {
+function centerAndFrame(root, camera) {
   root.rotation.set(0, Math.PI, 0);
 
-  const box = motionBounds(root, clips) || computeMeshBounds(root);
+  const box = computeMeshBounds(root);
   const center = new THREE.Vector3();
   box.getCenter(center);
   root.position.sub(center);
@@ -156,7 +196,7 @@ function centerAndFrame(root, camera, clips = []) {
   const radius = Math.max(sphere.radius, 0.0001);
 
   const fov = (camera.fov * Math.PI) / 180;
-  const dist = (radius / Math.tan(fov / 2)) * 1.25 / (clips.length ? Math.min(1, camera.aspect) : 1);
+  const dist = (radius / Math.tan(fov / 2)) * 1.25;
 
   camera.near = Math.max(0.01, dist / 100);
   camera.far = dist * 100;
@@ -349,7 +389,13 @@ export class ModalPreview {
     this.root.add(loadedRoot);
     forceNearestAndUnlit(this.root);
     this.scene.add(this.root);
-    centerAndFrame(this.root, this.camera, animations);
+    centerAndFrame(this.root, this.camera);
+    const clips = (animations || []).filter(c => c.duration > 0 && Number.isFinite(c.duration) && c.tracks.length);
+    let follow;
+    if (clips.length) {
+      this.root.position.set(0, 0, 0);
+      follow = animatedFraming(this.root, clips, this.camera);
+    }
 
     this.controls.target.set(0, 0, 0);
     this.controls.update();
@@ -368,13 +414,14 @@ export class ModalPreview {
     this.controls.addEventListener('change',emitZoom);
     emitZoom();
 
-    this.animation = new ModelAnimation(THREE, loadedRoot, animations || [], this.container);
+    this.animation = new ModelAnimation(THREE, loadedRoot, clips, this.container);
     let lastFrame = performance.now();
     const tick = (now = performance.now()) => {
       if (this.disposed || generation !== this._openGeneration) return;
       const delta = (now - lastFrame) / 1000;
       lastFrame = now;
       this.animation?.update(delta);
+      follow?.(this.animation);
       this.raf = requestAnimationFrame(tick);
       this.controls?.update();
       this.renderer?.render(this.scene, this.camera);
