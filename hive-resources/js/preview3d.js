@@ -135,11 +135,32 @@ function animatedFraming(root, clips, camera) {
   });
   pivot ||= model;
   const anchor = new THREE.Vector3();
-  const measure = () => {
-    const box = computeMeshBounds(root);
-    return box.translate(pivot.getWorldPosition(anchor).negate());
+  const corner = new THREE.Vector3();
+  const measure = (frame) => {
+    root.updateWorldMatrix(true, true);
+    pivot.getWorldPosition(anchor);
+    root.traverse(node => {
+      if (!node.isMesh || !node.geometry || !node.visible) return;
+      const geom = node.geometry;
+      if (!geom.boundingBox) geom.computeBoundingBox();
+      const {min, max} = geom.boundingBox;
+      // Keep each part's depth paired with its own projected silhouette.
+      for (let i = 0; i < 8; i++) {
+        corner.set(i & 1 ? max.x : min.x, i & 2 ? max.y : min.y, i & 4 ? max.z : min.z);
+        corner.applyMatrix4(node.matrixWorld).sub(anchor);
+        frame.expandByPoint(corner);
+        const {x,y,z} = corner;
+        frame.top = Math.max(frame.top ?? -Infinity, z + y * ratio);
+        frame.bottom = Math.max(frame.bottom ?? -Infinity, z - y * ratio);
+        frame.right = Math.max(frame.right ?? -Infinity, z + x * ratio / camera.aspect);
+        frame.left = Math.max(frame.left ?? -Infinity, z - x * ratio / camera.aspect);
+      }
+    });
+    return frame;
   };
-  const rest = measure();
+  const ratio = 1 / (.78 * Math.tan(camera.fov * Math.PI / 360));
+  const originalAspect = camera.aspect;
+  const rest = measure(new THREE.Box3());
   const mixer = new THREE.AnimationMixer(model);
   const samples = Math.max(2, Math.min(10, Math.floor(72 / clips.length)));
   const bounds = clips.map(clip => {
@@ -150,30 +171,32 @@ function animatedFraming(root, clips, camera) {
     for (let i = 0; i <= samples; i++) {
       action.time = clip.duration * i / samples;
       mixer.update(0);
-      box.union(measure());
+      measure(box);
     }
     action.stop();
     return box.isEmpty() ? rest : box;
   });
   mixer.uncacheRoot(model);
-  const size = new THREE.Vector3();
-  const fit = box => {
-    box.getSize(size);
-    const halfFov = Math.tan(camera.fov * Math.PI / 360);
-    return Math.max(.0001, size.z / 2 + .65 * Math.max(size.x / camera.aspect, size.y) / halfFov);
+  // Balance opposite edges in perspective, including long tails and wings.
+  const fit = (box, center) => {
+    box.getCenter(center);
+    center.x = (box.right - box.left) * originalAspect / (2 * ratio);
+    center.y = (box.top - box.bottom) / (2 * ratio);
+    const vertical = (box.top + box.bottom) / 2 - center.z;
+    const horizontal = (box.left + box.right) / 2 - center.z;
+    return Math.max(.0001, vertical, horizontal * originalAspect / camera.aspect);
   };
   const baseline = camera.position.length();
   const offset = new THREE.Vector3(), previous = new THREE.Vector3();
   return playback => {
     const box = bounds[playback.index] || rest;
-    box.getCenter(offset);
-    let distance = fit(box);
+    let distance = fit(box, offset);
     if (playback.retiring) {
       const old = playback.retiring.action;
       const from = bounds[playback.actions.indexOf(old)];
       const weight = old.getEffectiveWeight();
-      offset.lerp(from.getCenter(previous), weight);
-      distance += (fit(from) - distance) * weight;
+      distance += (fit(from, previous) - distance) * weight;
+      offset.lerp(previous, weight);
     }
     // Move only the outer wrapper. OrbitControls keeps the user's angle and zoom.
     root.scale.setScalar(baseline / distance);
